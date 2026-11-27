@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academia Sensei</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 15px; display: flex; justify-content: center; align-items: center; min-height: 100vh; box-sizing: border-box; }
+        .card { background: #1e293b; padding: 22px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); width: 100%; max-width: 580px; text-align: center; border: 1px solid #334155; box-sizing: border-box; }
+        h2 { color: #38bdf8; margin-top: 0; }
+        button { background: #6366f1; color: white; border: none; padding: 12px 16px; margin: 6px 0; width: 100%; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; transition: background 0.2s, transform 0.1s; }
+        button:hover { background: #4f46e5; transform: translateY(-1px); }
+        button:disabled { cursor: default; transform: none; }
+        .hidden { display: none; }
+        .stats { display: flex; justify-content: space-between; margin-bottom: 12px; font-weight: bold; color: #94a3b8; font-size: 14px; background: #0f172a; padding: 8px 12px; border-radius: 8px; border: 1px solid #334155; }
+        .error-badge { color: #f87171; }
+        .game-layout { display: flex; gap: 10px; align-items: stretch; margin-bottom: 12px; }
+        .sensei-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0f172a; border: 2px dashed #38bdf8; padding: 8px; border-radius: 10px; width: 115px; flex-shrink: 0; transition: border-color 0.3s, background-color 0.3s; }
+        .question-board { flex: 1; background: #0f172a; padding: 12px; border-radius: 10px; border: 2px dashed #38bdf8; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; transition: border-color 0.3s, background-color 0.3s; min-width: 0; }
+        .question-title { font-size: 12px; color: #94a3b8; margin-bottom: 6px; font-weight: bold; }
+        .character-display { font-size: 24px; color: #38bdf8; font-weight: bold; word-break: break-word; line-height: 1.3; }
+        .consejo-box { margin-top: 10px; background: #1e1b4b; border: 1px solid #4338ca; padding: 10px; border-radius: 8px; font-size: 13px; color: #c7d2fe; text-align: left; display: none; }
+        .consejo-title { font-weight: bold; color: #818cf8; margin-bottom: 3px; display: block; }
+        .config-box { margin: 15px 0; text-align: left; background: #0f172a; padding: 12px; border-radius: 8px; border: 1px solid #334155; }
+        .config-box label { font-size: 14px; color: #cbd5e1; font-weight: bold; display: block; margin-bottom: 5px; }
+        .config-box select { width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 14px; }
+        .board-correct { border-color: #22c55e !important; background-color: rgba(34, 197, 94, 0.1) !important; }
+        .board-error { border-color: #ef4444 !important; background-color: rgba(239, 68, 68, 0.1) !important; }
+        @media (max-width: 420px) {
+            .game-layout { flex-direction: column; }
+            .sensei-panel { width: auto; flex-direction: row; gap: 10px; padding: 8px; }
+            .character-display { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <!-- Pantalla de Inicio -->
+        <div id="screen-welcome">
+            <h2>Academia Sensei ⛩️</h2>
+            <p style="color: #94a3b8; font-size: 14px;">Entrenamiento interactivo de idiomas.</p>
+            <button onclick="irAIdiomas()" style="background: #38bdf8; color: #0f172a;">🚀 Comenzar Academia</button>
+        </div>
+
+        <!-- Pantalla de Selección de Idioma -->
+        <div id="screen-languages" class="hidden">
+            <h2>Selecciona un Idioma</h2>
+            <div id="language-list"></div>
+            <button onclick="volverInicio()" style="background: #475569;">Volver</button>
+        </div>
+
+        <!-- Pantalla de Módulos -->
+        <div id="screen-modules" class="hidden">
+            <h2 id="lang-title"></h2>
+            
+            <div class="config-box">
+                <label for="question-limit">Cantidad de preguntas por sesión:</label>
+                <select id="question-limit">
+                    <option value="5">5 preguntas</option>
+                    <option value="10" selected>10 preguntas</option>
+                    <option value="20">20 preguntas</option>
+                    <option value="50">50 preguntas</option>
+                    <option value="all">Todas las disponibles</option>
+                </select>
+            </div>
+
+            <div id="module-list"></div>
+            <button onclick="volverAIdiomas()" style="background: #475569;">Volver</button>
+        </div>
+
+        <!-- Pantalla de Submenú: Conversaciones (Formal / Informal / Todas) -->
+        <div id="screen-conversation-mode" class="hidden">
+            <h2 id="conv-title">Conversa con tu Sensei ⛩️</h2>
+            <p style="color: #94a3b8; font-size: 14px; margin-bottom: 16px;">300 palabras y expresiones comunes listas. Elige el modo:</p>
+            <button onclick="iniciarConversacionTono('Formal')" style="background: #0284c7;">👔 Modo Formal (Educado / Respetuoso)</button>
+            <button onclick="iniciarConversacionTono('Informal')" style="background: #0d9488;">😎 Modo Informal (Casual / Amigos)</button>
+            <button onclick="iniciarConversacionTono('Mixto')" style="background: #7c3aed;">🔥 Modo Completo (Las 300 mezcladas)</button>
+            <button onclick="volverModulosDesdeConversacion()" style="background: #475569; margin-top: 15px;">Volver a Módulos</button>
+        </div>
+
+        <!-- Pantalla de Juego y Animación de Gojo -->
+        <div id="screen-game" class="hidden">
+            <div class="stats">
+                <span id="progress-text">Pregunta: 1 / 1</span>
+                <span class="error-badge" id="errors-text">❌ Errores: 0</span>
+            </div>
+
+            <div class="game-layout">
+                <div class="sensei-panel">
+                    <svg width="68" height="68" viewBox="0 0 110 110" xmlns="http://www.w3.org/2000/svg">
+                        <style>
+                            @keyframes senalarPizarra {
+                                0%, 100% { transform: rotate(0deg); }
+                                50% { transform: rotate(-18deg); }
+                            }
+                            @keyframes flotarChibi {
+                                0%, 100% { transform: translateY(0px); }
+                                50% { transform: translateY(-3px); }
+                            }
+                            .chibi-body { animation: flotarChibi 2.5s ease-in-out infinite; }
+                            .pointer-arm { transform-origin: 68px 78px; animation: senalarPizarra 1.2s ease-in-out infinite; }
+                        </style>
+                        <g class="chibi-body">
+                            <path d="M35 72 L75 72 L80 105 L30 105 Z" fill="#0f2537" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
+                            <line x1="55" y1="72" x2="55" y2="105" stroke="#000" stroke-width="2"/>
+                            <rect x="30" y="35" width="50" height="40" rx="18" fill="#ffe4e1" stroke="#000" stroke-width="3"/>
+                            <path d="M48 60 Q55 72 62 60 Z" fill="#f87171" stroke="#000" stroke-width="2"/>
+                            <path d="M27 42 Q55 46 83 42 L81 55 Q55 59 29 55 Z" fill="#111827" stroke="#000" stroke-width="2.5"/>
+                            <path d="M26 45 L15 32 L28 28 L22 14 L40 20 L52 6 L62 19 L78 10 L76 25 L94 24 L82 38 L88 46 Q55 38 26 45 Z" fill="#ffffff" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
+                        </g>
+                        <g class="pointer-arm">
+                            <circle cx="74" cy="78" r="6" fill="#ffe4e1" stroke="#000" stroke-width="2.5"/>
+                            <rect x="76" y="45" width="5" height="38" rx="2" transform="rotate(25 76 78)" fill="#fbbf24" stroke="#000" stroke-width="2"/>
+                        </g>
+                    </svg>
+                    <div class="sensei-speech" id="sensei-speech" style="font-size: 11px; color: #e2e8f0; margin-top: 6px; text-align: center;">¡Presta atención!</div>
+                </div>
+
+                <div class="question-board" id="question-board-panel">
+                    <div class="question-title" id="question-prompt-text">Estado del Sistema</div>
+                    <div class="character-display" id="question-char">GOJO</div>
+                </div>
+            </div>
+
+            <div id="options-list"></div>
+
+            <button id="btn-siguiente" class="hidden" onclick="siguientePregunta()" style="background: #22c55e; margin-top: 10px;">➡️ Siguiente Pregunta</button>
+
+            <div class="consejo-box" id="consejo-container">
+                <span class="consejo-title">Consejo del Sensei:</span>
+                <span id="consejo-text"></span>
+            </div>
+        </div>
+
+        <!-- Pantalla de Resultados -->
+        <div id="screen-gameover" class="hidden">
+            <h2>Sesión Completada</h2>
+            <div id="analysis-box" style="text-align: left; background: #0f172a; padding: 15px; border-radius: 8px; margin: 15px 0; border: 1px solid #334155; font-size: 14px; line-height: 1.5;"></div>
+            <button onclick="volverModulos()">Elegir otro módulo</button>
+        </div>
+    </div>
+
+    <script>
+        let currentLang = null;
+        let currentModule = null;
+        let questions = [];
+        let currentIndex = 0;
+        let errorsCount = 0;
+        let missedQuestions = [];
+
+        function playSound(type) {
+            try {
+                let ctx = new (window.AudioContext || window.webkitAudioContext)();
+                let osc = ctx.createOscillator();
+                let gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                
+                if (type === 'correct') {
+                    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.15);
+                } else {
+                    osc.frequency.setValueAtTime(150, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.25);
+                }
+            } catch(e) {}
+        }
+
+        function mezclarArray(array) {
+            const copia = [...array];
+            for (let i = copia.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copia[i], copia[j]] = [copia[j], copia[i]];
+            }
+            return copia;
+        }
+
+        function irAIdiomas() {
+            document.getElementById('screen-welcome').classList.add('hidden');
+            document.getElementById('screen-languages').classList.remove('hidden');
+            
+            const list = document.getElementById('language-list');
+            list.innerHTML = '';
+            for (let langKey in database) {
+                let btn = document.createElement('button');
+                btn.innerText = database[langKey].name;
+                btn.onclick = () => seleccionarIdioma(langKey);
+                list.appendChild(btn);
+            }
+        }
+
+        function seleccionarIdioma(langKey) {
+            currentLang = langKey;
+            document.getElementById('screen-languages').classList.add('hidden');
+            document.getElementById('screen-modules').classList.remove('hidden');
+            document.getElementById('lang-title').innerText = database[langKey].name;
+
+            const modList = document.getElementById('module-list');
+            modList.innerHTML = '';
+
+            for (let modKey in database[langKey].modules) {
+                let btn = document.createElement('button');
+                btn.innerText = modKey;
+                btn.onclick = () => iniciarQuiz(modKey);
+                modList.appendChild(btn);
+            }
+
+            let btnConv = document.createElement('button');
+            btnConv.innerText = "⛩️ 4. Conversa con tu Sensei";
+            btnConv.style.background = "#0284c7";
+            btnConv.onclick = () => abrirMenuConversacion();
+            modList.appendChild(btnConv);
+        }
+
+        function abrirMenuConversacion() {
+            document.getElementById('screen-modules').classList.add('hidden');
+            document.getElementById('screen-conversation-mode').classList.remove('hidden');
+        }
+
+        function volverModulosDesdeConversacion() {
+            document.getElementById('screen-conversation-mode').classList.add('hidden');
+            document.getElementById('screen-modules').classList.remove('hidden');
+        }
+
+        function construirPreguntasDesdeBanco(lang, tono) {
+            const bankObj = commonWordsBank[lang];
+            let pool = [];
+            if (tono === 'Mixto') {
+                pool = [
+                    ...bankObj.Formal.map(item => ({ item, reg: 'Formal' })),
+                    ...bankObj.Informal.map(item => ({ item, reg: 'Informal' }))
+                ];
+            } else {
+                pool = bankObj[tono].map(item => ({ item, reg: tono }));
+            }
+
+            const allTranslations = [
+                ...bankObj.Formal.map(x => x[1]),
+                ...bankObj.Informal.map(x => x[1])
+            ];
+
+            return pool.map(entry => {
+                const [palabra, correcta, consejo] = entry.item;
+                let distractores = [];
+                while (distractores.length < 3) {
+                    let cand = allTranslations[Math.floor(Math.random() * allTranslations.length)];
+                    if (cand !== correcta && !distractores.includes(cand)) {
+                        distractores.push(cand);
+                    }
+                }
+                let opciones = mezclarArray([correcta, ...distractores]);
+                let answerIndex = opciones.indexOf(correcta);
+
+                return {
+                    prompt: `[${entry.reg}] ¿Qué significa esta palabra o expresión común?`,
+                    char: palabra,
+                    options: opciones,
+                    answer: answerIndex,
+                    consejo: consejo
+                };
+            });
+        }
+
+        function iniciarConversacionTono(tono) {
+            currentModule = `Conversa con tu Sensei (${tono})`;
+            let rawQuestions = mezclarArray(construirPreguntasDesdeBanco(currentLang, tono));
+
+            let limitValue = document.getElementById('question-limit').value;
+            if (limitValue !== 'all') {
+                let limit = parseInt(limitValue);
+                questions = rawQuestions.slice(0, limit);
+            } else {
+                questions = rawQuestions;
+            }
+
+            currentIndex = 0;
+            errorsCount = 0;
+            missedQuestions = [];
+
+            document.getElementById('screen-conversation-mode').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            cargarPregunta();
+        }
+
+        function volverInicio() {
+            document.getElementById('screen-languages').classList.add('hidden');
+            document.getElementById('screen-welcome').classList.remove('hidden');
+        }
+
+        function volverAIdiomas() {
+            document.getElementById('screen-modules').classList.add('hidden');
+            document.getElementById('screen-languages').classList.remove('hidden');
+        }
+
+        function volverModulos() {
+            document.getElementById('screen-gameover').classList.add('hidden');
+            document.getElementById('screen-modules').classList.remove('hidden');
+        }
+
+        function iniciarQuiz(modKey) {
+            currentModule = modKey;
+            let rawQuestions = mezclarArray(database[currentLang].modules[modKey]).map(q => {
+                const textoCorrecto = q.options[q.answer];
+                const opcionesMezcladas = mezclarArray(q.options);
+                return {
+                    ...q,
+                    options: opcionesMezcladas,
+                    answer: opcionesMezcladas.indexOf(textoCorrecto)
+                };
+            });
+
+            let limitValue = document.getElementById('question-limit').value;
+            if (limitValue !== 'all') {
+                let limit = parseInt(limitValue);
+                questions = rawQuestions.slice(0, limit);
+            } else {
+                questions = rawQuestions;
+            }
+
+            currentIndex = 0;
+            errorsCount = 0;
+            missedQuestions = [];
+
+            document.getElementById('screen-modules').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            cargarPregunta();
+        }
+
+        function cargarPregunta() {
+            if (currentIndex >= questions.length) {
+                terminarJuego();
+                return;
+            }
+
+            document.getElementById('btn-siguiente').classList.add('hidden');
+            let board = document.getElementById('question-board-panel');
+            board.classList.remove('board-correct', 'board-error');
+
+            let q = questions[currentIndex];
+            document.getElementById('progress-text').innerText = `Pregunta: ${currentIndex + 1} / ${questions.length}`;
+            document.getElementById('errors-text').innerText = `❌ Errores: ${errorsCount}`;
+            
+            document.getElementById('question-prompt-text').innerText = q.prompt;
+            document.getElementById('question-char').innerText = q.char;
+
+            let consejoContainer = document.getElementById('consejo-container');
+            if (q.consejo) {
+                document.getElementById('consejo-text').innerText = q.consejo;
+                consejoContainer.style.display = 'block';
+            } else {
+                consejoContainer.style.display = 'none';
+            }
+            
+            const frasesGojo = [
+                "Mira bien la pizarra.",
+                "Concéntrate, no te apures.",
+                "¿A que esta ya te la sabes?",
+                "Demuestra que prestaste atención."
+            ];
+            document.getElementById('sensei-speech').innerText = frasesGojo[Math.floor(Math.random() * frasesGojo.length)];
+
+            const optList = document.getElementById('options-list');
+            optList.innerHTML = '';
+            q.options.forEach((opt, index) => {
+                let btn = document.createElement('button');
+                btn.innerText = opt;
+                btn.onclick = () => verificarRespuesta(index, q.answer, q.char, btn);
+                optList.appendChild(btn);
+            });
+        }
+
+        function verificarRespuesta(elegida, correcta, caracterTexto, botonPresionado) {
+            let board = document.getElementById('question-board-panel');
+            let allButtons = document.getElementById('options-list').getElementsByTagName('button');
+
+            for(let b of allButtons) {
+                b.disabled = true;
+            }
+
+            if (elegida === correcta) {
+                playSound('correct');
+                board.classList.add('board-correct');
+                botonPresionado.style.background = '#22c55e';
+            } else {
+                playSound('error');
+                board.classList.add('board-error');
+                errorsCount++;
+                missedQuestions.push(caracterTexto);
+                botonPresionado.style.background = '#ef4444';
+                
+                if(allButtons[correcta]) {
+                    allButtons[correcta].style.background = '#22c55e';
+                }
+            }
+
+            document.getElementById('errors-text').innerText = `❌ Errores: ${errorsCount}`;
+            currentIndex++;
+            document.getElementById('btn-siguiente').classList.remove('hidden');
+        }
+
+        function siguientePregunta() {
+            cargarPregunta();
+        }
+
+        function terminarJuego() {
+            document.getElementById('screen-game').classList.add('hidden');
+            document.getElementById('screen-gameover').classList.remove('hidden');
+
+            let box = document.getElementById('analysis-box');
+            let total = questions.length;
+            let aciertos = total - errorsCount;
+            let porcentaje = Math.round((aciertos / total) * 100);
+
+            let html = `<b>Resumen del Set (${currentModule}):</b><br>`;
+            html += `• Aciertos: ${aciertos} de ${total} (${porcentaje}%)<br>`;
+            html += `• Errores cometidos: ${errorsCount}<br><br>`;
+
+            if (errorsCount === 0) {
+                html += `<b>¡Impecable!</b> Satoru Gojo asiente con respeto. ¡Dominaste cada desafío como un verdadero maestro!<br>`;
+            } else if (porcentaje >= 70) {
+                html += `<b>Buen trabajo, pero...</b> Gojo dice que puedes hacerlo mejor. ¡Estuviste cerca de la perfección!<br>`;
+            } else {
+                html += `<b>¡Qué débil eres!</b> Satoru Gojo cruza los brazos decepcionado. ¡Tienes que repasar con más ganas las bases!<br>`;
+            }
+
+            if (errorsCount > 0) {
+                html += `<br><b>Elementos a reforzar / mejorar:</b><br>`;
+                html += `Fallaste en: <i>${missedQuestions.join(', ')}</i>.<br>`;
+                html += `<br><b>Consejo del Sensei:</b> Repasa los conceptos antes de volver a intentarlo.`;
+            }
+
+            box.innerHTML = html;
+        }
+
+        const commonWordsBank = {"Japonés": {"Formal": [["おはようございます", "Buenos días (formal)", "Se usa hasta media mañana con respeto."], ["こんにちは", "Hola / Buenas tardes", "Saludo estándar durante el día."], ["こんばんは", "Buenas noches (al llegar)", "Saludo formal al anochecer."], ["ありがとうございます", "Muchas gracias", "Forma educada estándar."], ["すみません", "Disculpe / Perdón / Con permiso", "Muy útil para llamar la atención o pedir paso."], ["お元気ですか", "¿Cómo está usted?", "Pregunta formal por el estado de salud."], ["はじめまして", "Mucho gusto (primera vez)", "Se dice al conocer a alguien por primera vez."], ["よろしくお願いします", "Quedo a su disposición / Un placer", "Frase clave al cerrar una presentación."], ["お名前は何ですか", "¿Cuál es su nombre?", "El prefijo 'o-' muestra cortesía."], ["わかりました", "Entendido / Comprendí", "Confirma que entendiste una instrucción."], ["わかりません", "No entiendo", "Forma educada de decir que no comprendes."], ["もう一度お願いします", "Una vez más, por favor", "Útil cuando hablan muy rápido."], ["ゆっくり話してください", "Hable despacio, por favor", "Usa '-te kudasai' para pedir favores."], ["これはいくらですか", "¿Cuánto cuesta esto?", "Pregunta esencial para comprar."], ["トイレはどこですか", "¿Dónde está el baño?", "Pregunta básica de ubicación."], ["お水をお願いします", "Agua, por favor", "Para pedir en restaurantes."], ["お会計をお願いします", "La cuenta, por favor", "Para pedir la cuenta al terminar."], ["失礼します", "Con permiso (al entrar/salir)", "Muy común en oficinas y salones."], ["おやすみなさい", "Buenas noches (al ir a dormir)", "Despedida antes de acostarse."], ["さようなら", "Adiós (despedida formal)", "Se usa cuando no se verán pronto."], ["いってきます", "Me voy (al salir de casa)", "Saludo tradicional al salir."], ["いってらっしゃい", "Que te vaya bien", "Respuesta a quien sale de casa."], ["ただいま", "Ya llegué / Estoy en casa", "Se dice al volver al hogar."], ["おかえりなさい", "Bienvenido de vuelta", "Respuesta a 'tadaima'."], ["いただきます", "Buen provecho (antes de comer)", "Agradecimiento antes de probar bocado."], ["ごちそうさまでした", "Estuvo delicioso (tras comer)", "Agradecimiento al terminar de comer."], ["おめでとうございます", "Felicidades / Enhorabuena", "Para cumpleaños, logros o año nuevo."], ["お誕生日おめでとうございます", "Feliz cumpleaños", "Versión formal de felicitación."], ["申し訳ありません", "Lo siento muchísimo", "Disculpa muy formal y profunda."], ["大丈夫です", "Está bien / No hay problema", "Sirve para aceptar o rechazar algo amablemente."], ["結構です", "No, gracias / Es suficiente", "Forma educada de rechazar algo."], ["お願いします", "Por favor (al pedir algo)", "Indispensable en cualquier petición."], ["少々お待ちください", "Espere un momento, por favor", "Muy usada en tiendas y atención."], ["いらっしゃいませ", "Bienvenido (en tiendas)", "Lo escucharás al entrar a cualquier local."], ["助けてください", "¡Ayúdeme, por favor!", "Para situaciones de emergencia."], ["病院はどこですか", "¿Dónde está el hospital?", "Vocabulario de emergencia."], ["駅はどこですか", "¿Dónde está la estación?", "Para orientarse en el transporte."], ["切符を一枚ください", "Un boleto, por favor", "Para comprar pasajes."], ["何時ですか", "¿Qué hora es?", "Pregunta básica sobre el tiempo."], ["今日は何曜日ですか", "¿Qué día de la semana es hoy?", "Para ubicar el día."], ["日本語が少し話せます", "Hablo un poco de japonés", "Frase modesta muy bien vista."], ["英語を話せますか", "¿Habla usted inglés?", "Para buscar ayuda en otro idioma."], ["書いてください", "Escríbalo, por favor", "Útil si no entiendes una palabra."], ["読んでください", "Léalo, por favor", "Para practicar lectura."], ["見てください", "Mire, por favor", "Para señalar algo."], ["聞いてください", "Escuche, por favor", "Para pedir atención."], ["座ってください", "Siéntese, por favor", "Invitación a tomar asiento."], ["入ってください", "Entre, por favor", "Invitación a pasar."], ["ちょっと待ってください", "Espere un poco, por favor", "Petición cotidiana."], ["どこに行きますか", "¿A dónde va usted?", "Pregunta sobre destino."], ["どこから来ましたか", "¿De dónde viene usted?", "Para preguntar nacionalidad u origen."], ["ベネズエラから来ました", "Vengo de Venezuela", "Presentación de origen."], ["学生です", "Soy estudiante", "Ocupación."], ["先生です", "Soy profesor / maestro", "Título de respeto."], ["会社員です", "Soy empleado de oficina", "Ocupación común."], ["医者です", "Soy médico", "Profesión."], ["仕事は何ですか", "¿Cuál es su trabajo?", "Pregunta formal sobre ocupación."], ["趣味は何ですか", "¿Cuál es su pasatiempo?", "Tema amable de conversación."], ["音楽を聴くことです", "Es escuchar música", "Respuesta sobre hobbies."], ["本を読むことです", "Es leer libros", "Respuesta sobre hobbies."], ["料理をすることです", "Es cocinar", "Respuesta sobre hobbies."], ["旅行が好きです", "Me gusta viajar", "Expresar gustos."], ["日本が好きです", "Me gusta Japón", "Expresar agrado."], ["アニメが好きです", "Me gusta el anime", "Muy común entre estudiantes."], ["食べ物が美味しいです", "La comida está deliciosa", "Cumplido culinario."], ["今日はいい天気ですね", "Hoy hace buen tiempo, ¿verdad?", "Para iniciar charla cotidiana."], ["暑いですね", "Hace calor, ¿verdad?", "Comentario sobre el clima."], ["寒いですね", "Hace frío, ¿verdad?", "Comentario sobre el clima."], ["雨が降っています", "Está lloviendo", "Descripción del clima."], ["お先に失礼します", "Me retiro primero (en el trabajo)", "Despedida laboral educada."], ["お疲れ様でした", "Buen trabajo hoy / Gracias por su esfuerzo", "Saludo laboral al terminar."], ["頑張ってください", "Esfuércese / ¡Ánimo!", "Para desear éxito a alguien."], ["お大事に", "Que se mejore", "Se dice a alguien enfermo."], ["気をつけてください", "Cuídese / Tenga cuidado", "Despedida afectuosa y educada."], ["また会いましょう", "Volvamos a vernos", "Despedida cordial."], ["また明日", "Hasta mañana", "Despedida diaria."], ["また来週", "Hasta la próxima semana", "Despedida semanal."], ["電話番号は何番ですか", "¿Cuál es su número de teléfono?", "Para pedir contacto."], ["写真を撮ってもいいですか", "¿Puedo tomar una foto?", "Pedir permiso."], ["ここに入ってもいいですか", "¿Puedo entrar aquí?", "Pedir permiso."], ["使ってもいいですか", "¿Puedo usarlo?", "Pedir permiso."], ["これをください", "Deme esto, por favor", "Al comprar señalando."], ["メニューを見せてください", "Muéstreme el menú, por favor", "En un restaurante."], ["おすすめは何ですか", "¿Cuál es la recomendación?", "Para pedir sugerencias."], ["辛いですか", "¿Es picante?", "Pregunta sobre comida."], ["甘いですか", "¿Es dulce?", "Pregunta sobre sabor."], ["冷たい水", "Agua fría", "Vocabulario de bebidas."], ["熱いお茶", "Té caliente", "Bebida tradicional."], ["朝ごはん", "Desayuno", "Comida del día."], ["昼ごはん", "Almuerzo", "Comida del día."], ["晩ごはん", "Cena", "Comida del día."], ["右に曲がってください", "Gire a la derecha, por favor", "Indicaciones."], ["左に曲がってください", "Gire a la izquierda, por favor", "Indicaciones."], ["まっすぐ行ってください", "Vaya derecho, por favor", "Indicaciones."], ["近いですか", "¿Está cerca?", "Distancia."], ["遠いですか", "¿Está lejos?", "Distancia."], ["時間はありますか", "¿Tiene tiempo?", "Disponibilidad."], ["忙しいですか", "¿Está ocupado?", "Pregunta cortés."], ["手伝いましょうか", "¿Le ayudo?", "Ofrecer ayuda."], ["教えていただけますか", "¿Podría enseñarme/decirme?", "Petición muy educada."], ["先生、質問があります", "Profesor, tengo una pregunta", "En clase."], ["意味がわかりません", "No entiendo el significado", "Para aprender vocabulario."], ["日本語で何と言いますか", "¿Cómo se dice en japonés?", "Frase de oro para estudiantes."], ["漢字が難しいです", "Los kanji son difíciles", "Expresión común."], ["ひらがなが読めます", "Puedo leer hiragana", "Expresar habilidad."], ["カタカナが書けます", "Puedo escribir katakana", "Expresar habilidad."], ["毎日勉強しています", "Estudio todos los días", "Hábito de estudio."], ["夢は何ですか", "¿Cuál es su sueño?", "Conversación profunda."], ["平和", "Paz", "Sustantivo común."], ["未来", "Futuro", "Sustantivo común."], ["過去", "Pasado", "Sustantivo común."], ["現在", "Presente / Actualidad", "Sustantivo común."], ["約束", "Promesa / Cita", "Sustantivo común."], ["準備", "Preparación", "Sustantivo común."], ["説明", "Explicación", "Sustantivo común."], ["質問", "Pregunta", "Sustantivo común."], ["答え", "Respuesta", "Sustantivo común."], ["問題", "Problema / Pregunta de examen", "Sustantivo común."], ["試験", "Examen / Prueba", "Sustantivo común."], ["宿題", "Tarea escolar", "Sustantivo común."], ["図書館", "Biblioteca", "Lugar."], ["美術館", "Museo de arte", "Lugar."], ["郵便局", "Oficina de correos", "Lugar."], ["銀行", "Banco", "Lugar."], ["警察署", "Estación de policía", "Lugar."], ["大使館", "Embajada", "Lugar."], ["空港", "Aeropuerto", "Lugar."], ["地下鉄", "Metro / Subterráneo", "Transporte."], ["新幹線", "Tren bala", "Transporte rápido."], ["自転車", "Bicicleta", "Transporte."], ["自動車", "Automóvil", "Transporte."], ["飛行機", "Avión", "Transporte."], ["船", "Barco", "Transporte."], ["天気予報", "Pronóstico del tiempo", "Noticias."], ["ニュース", "Noticias", "Préstamo del inglés."], ["経済", "Economía", "Tema general."], ["文化", "Cultura", "Tema general."], ["歴史", "Historia", "Tema general."], ["科学", "Ciencia", "Tema general."], ["技術", "Tecnología / Técnica", "Tema general."], ["自然", "Naturaleza", "Tema general."], ["環境", "Medio ambiente", "Tema general."], ["健康", "Salud", "Tema general."], ["安全", "Seguridad", "Tema general."], ["自由", "Libertad", "Concepto."], ["努力", "Esfuerzo", "Concepto."], ["成功", "Éxito", "Concepto."], ["失敗", "Fracaso", "Concepto."], ["経験", "Experiencia", "Concepto."], ["知識", "Conocimiento", "Concepto."]], "Informal": [["おはよう", "Buenos días (casual)", "Con amigos y familia."], ["よっ / おっす", "¡Qué onda! / ¡Hey!", "Saludo muy informal entre chicos/amigos."], ["ありがとう", "Gracias (casual)", "Sin el 'gozaimasu'."], ["サンキュー", "Gracias (slang)", "Adaptación de 'Thank you'."], ["ごめん / ごめんね", "Perdón / Lo siento", "Disculpa cotidiana entre cercanos."], ["元気？", "¿Todo bien? / ¿Cómo andas?", "Se omite 'o-' y 'desu ka'."], ["うん", "Sí (informal)", "Equivalente casual a 'hai'."], ["ううん", "No (informal)", "Equivalente casual a 'iie'."], ["わかった", "Entendido / Ya capté", "Pasado informal de 'wakaru'."], ["わからない", "No sé / No entiendo", "Negativo informal."], ["すごい！", "¡Genial! / ¡Increíble!", "Exclamación muy usada."], ["やばい！", "¡Brutal! / ¡Qué locura! / ¡Oh no!", "Sirve para algo muy bueno o muy malo según el tono."], ["本当？", "¿En serio? / ¿De verdad?", "Para mostrar sorpresa."], ["マジで？", "¿De verdad? (slang)", "Muy juvenil y coloquial."], ["かわいい", "Lindo / Tierno / Bonito", "Adjetivo súper común."], ["かっこいい", "Genial / Guapo / Con estilo", "Adjetivo de admiración."], ["おいしい", "Rico / Sabroso", "Sin 'desu' al final."], ["まずい", "Malo (de sabor) / Qué mal", "Opuesto a 'oishii'."], ["腹減った", "Tengo hambre (coloquial)", "Expresión directa, sobre todo masculina."], ["お腹すいた", "Tengo hambre", "Forma casual estándar."], ["喉渇いた", "Tengo sed", "Forma casual estándar."], ["眠い", "Tengo sueño", "Adjetivo directo."], ["疲れた", "Estoy cansado", "Pasado usado para estado actual."], ["暇", "Aburrido / Libre (sin nada que hacer)", "Adjetivo-na."], ["忙しい", "Ocupado", "Adjetivo-i."], ["楽しい", "Divertido", "Adjetivo-i."], ["嬉しい", "Feliz / Contento", "Adjetivo-i."], ["悲しい", "Triste", "Adjetivo-i."], ["面白い", "Interesante / Gracioso", "Adjetivo-i."], ["つまらない", "Aburrido (algo que no entretiene)", "Adjetivo-i."], ["大好き", "Me encanta / Te quiero mucho", "Más intenso que 'suki'."], ["大嫌い", "Lo odio / Detesto", "Opuesto a 'daisuki'."], ["じゃあね / またね", "¡Chao! / ¡Nos vemos!", "Despedida entre amigos."], ["バイバイ", "Bye-bye / Adiós", "Muy común entre jóvenes."], ["おやすみ", "Buenas noches (al dormir)", "Versión corta de 'oyasuminasai'."], ["がんばれ！", "¡Tú puedes! / ¡Ánimo!", "Imperativo de apoyo."], ["気をつけて", "Cuídate", "Sin 'kudasai'."], ["ちょっと待って", "Espera un toque", "Sin 'kudasai'."], ["見て見て！", "¡Mira, mira!", "Para llamar la atención."], ["聞いて", "Escucha", "Casual."], ["食べて", "Come", "Casual."], ["飲んで", "Bebe", "Casual."], ["行こう！", "¡Vamos!", "Forma volitiva informal."], ["やろう！", "¡Hagámoslo!", "Forma volitiva de 'yaru' (hacer)."], ["食べよう！", "¡Comamos!", "Forma volitiva."], ["帰ろう", "Volvamos a casa", "Forma volitiva."], ["何してるの？", "¿Qué estás haciendo?", "Pregunta típica por mensaje."], ["どこ行くの？", "¿A dónde vas?", "Se omite la partícula 'ni'."], ["いつ来るの？", "¿Cuándo vienes?", "Pregunta casual."], ["誰？", "¿Quién?", "Corto y directo."], ["何？", "¿Qué?", "Corto y directo."], ["どこ？", "¿Dónde?", "Corto y directo."], ["いつ？", "¿Cuándo?", "Corto y directo."], ["なぜ / なんで？", "¿Por qué?", "'Nande' es más coloquial."], ["どう？", "¿Qué tal? / ¿Cómo va?", "Para pedir opinión."], ["どうしよう", "¿Qué hago? / ¿Qué hacemos?", "Duda en voz alta."], ["もちろん", "Por supuesto / Claro", "Confirmación."], ["たぶん", "Tal vez / Quizás", "Probabilidad."], ["絶対", "Definitivamente / Seguro", "Énfasis."], ["全然", "Para nada (con negativo)", "Ej: Zenzen wakaranai."], ["ちょっと", "Un poco / Un momento", "Muy versátil."], ["すごく", "Muy / Súper", "Adverbio de intensidad."], ["めっちゃ", "Súper / Demasiado (slang)", "Muy usado por jóvenes."], ["超（ちょう）", "Mega / Súper (slang)", "Ej: Chou kawaii."], ["最高！", "¡Lo máximo! / ¡El mejor!", "Exclamación de euforia."], ["最低", "Lo peor / Qué bajo", "Crítica fuerte."], ["バカ / アホ", "Tonto / Bobo", "Según el tono puede ser broma entre amigos."], ["うるさい", "¡Cállate! / ¡Qué ruidoso!", "Cuando hay mucho ruido."], ["静かにして", "Guarda silencio", "Petición directa."], ["助けて！", "¡Ayuda!", "Sin 'kudasai'."], ["危ない！", "¡Peligro! / ¡Cuidado!", "Advertencia rápida."], ["痛い！", "¡Ay! / ¡Duele!", "Exclamación de dolor."], ["熱い！", "¡Quema! / ¡Está caliente!", "Al tocar algo caliente."], ["冷たい！", "¡Está helado!", "Al tocar algo frío."], ["うまい！", "¡Buenísimo! (comida o habilidad)", "Más coloquial que 'oishii'."], ["へえ〜", "¿Ah, sí? / Mira tú...", "Expresión de curiosidad."], ["なるほど", "Ya veo / Tiene sentido", "Al comprender una lógica."], ["確かに", "Es cierto / Tienes razón", "Dar la razón."], ["そうだね", "Sí, así es", "Estar de acuerdo."], ["違うよ", "No es así / Estás equivocado", "Corregir amistosamente."], ["嘘（うそ）！", "¡Mentira! / ¡No puede ser!", "Sorpresa o incredulidad."], ["冗談（じょうだん）", "Broma", "Ej: Joudan da yo (Es broma)."], ["秘密（ひみつ）", "Secreto", "Sustantivo."], ["約束だよ", "Es una promesa", "Cerrar un trato entre amigos."], ["友達", "Amigo / Amiga", "Sustantivo."], ["親友", "Mejor amigo", "Sustantivo."], ["仲間", "Compañero / Camarada", "Muy común en anime."], ["家族", "Familia", "Sustantivo."], ["お兄ちゃん", "Hermano mayor (cariñoso)", "Trato familiar."], ["お姉ちゃん", "Hermana mayor (cariñoso)", "Trato familiar."], ["弟", "Hermano menor", "Sustantivo."], ["妹", "Hermana menor", "Sustantivo."], ["犬", "Perro", "Animal."], ["猫", "Gato", "Animal."], ["鳥", "Pájaro", "Animal."], ["魚", "Pez / Pescado", "Animal."], ["スマホ", "Teléfono inteligente", "Abreviatura de Smartphone."], ["パソコン", "Computadora / PC", "Abreviatura de Personal Computer."], ["テレビ", "Televisión", "Préstamo."], ["ゲーム", "Videojuego / Juego", "Préstamo."], ["アニメ", "Anime / Dibujos animados", "Abreviatura."], ["マンガ", "Manga / Cómic", "Sustantivo."], ["映画", "Película", "Sustantivo."], ["音楽", "Música", "Sustantivo."], ["歌", "Canción", "Sustantivo."], ["絵", "Dibujo / Pintura", "Sustantivo."], ["写真", "Foto", "Sustantivo."], ["お金", "Dinero", "Sustantivo."], ["時間", "Tiempo", "Sustantivo."], ["場所", "Lugar", "Sustantivo."], ["世界", "Mundo", "Sustantivo."], ["空", "Cielo", "Sustantivo."], ["海", "Mar", "Sustantivo."], ["星", "Estrella", "Sustantivo."], ["花", "Flor", "Sustantivo."], ["風", "Viento", "Sustantivo."], ["雪", "Nieve", "Sustantivo."], ["雲", "Nube", "Sustantivo."], ["光", "Luz", "Sustantivo."], ["闇", "Oscuridad", "Sustantivo."], ["力", "Fuerza / Poder", "Sustantivo."], ["心", "Corazón / Mente", "Sustantivo."], ["体", "Cuerpo", "Sustantivo."], ["頭", "Cabeza", "Sustantivo."], ["顔", "Cara / Rostro", "Sustantivo."], ["目", "Ojo", "Sustantivo."], ["耳", "Oreja / Oído", "Sustantivo."], ["口", "Boca", "Sustantivo."], ["手", "Mano", "Sustantivo."], ["足", "Pie / Pierna", "Sustantivo."], ["赤", "Rojo", "Color."], ["青", "Azul", "Color."], ["白", "Blanco", "Color."], ["黒", "Negro", "Color."], ["黄色", "Amarillo", "Color."], ["緑", "Verde", "Color."], ["今日", "Hoy", "Tiempo."], ["明日", "Mañana", "Tiempo."], ["昨日", "Ayer", "Tiempo."], ["今", "Ahora", "Tiempo."], ["後で", "Después / Más tarde", "Tiempo."], ["すぐ", "Enseguida / Ya mismo", "Tiempo."], ["いつも", "Siempre", "Frecuencia."], ["時々", "A veces", "Frecuencia."], ["全然", "Nunca / Para nada", "Con verbo negativo."], ["好き", "Me gusta", "Expresión básica."], ["嫌い", "No me gusta", "Expresión básica."], ["欲しい", "Quiero (un objeto)", "Adjetivo de deseo."], ["行きたい", "Quiero ir", "Verbo + tai."], ["食べたい", "Quiero comer", "Verbo + tai."]]}, "Inglés": {"Formal": [["Good morning", "Buenos días", "Saludo formal matutino."], ["Good afternoon", "Buenas tardes", "Desde el mediodía hasta las 6 PM."], ["Good evening", "Buenas noches (al llegar)", "Saludo formal nocturno."], ["How do you do?", "¿Cómo está usted? / Mucho gusto", "Muy formal en presentaciones."], ["Pleased to meet you", "Encantado de conocerle", "Cortesía profesional."], ["Thank you very much", "Muchas gracias", "Agradecimiento completo."], ["You are very welcome", "De nada / Es un placer", "Respuesta educada."], ["Excuse me", "Disculpe / Con permiso", "Para interrumpir o pedir paso."], ["I apologize", "Me disculpo", "Más formal que 'I'm sorry'."], ["Could you please help me?", "¿Podría ayudarme, por favor?", "Uso de 'Could' para cortesía."], ["I would like to...", "Me gustaría...", "Forma educada de pedir algo."], ["May I come in?", "¿Puedo entrar?", "'May' es más formal que 'Can'."], ["May I ask a question?", "¿Puedo hacer una pregunta?", "En clase o reuniones."], ["I understand", "Entiendo / Comprendo", "Confirmación clara."], ["I do not understand", "No entiendo", "Sin contracción suena más formal."], ["Could you repeat that?", "¿Podría repetir eso?", "Petición amable."], ["Please speak slowly", "Por favor hable despacio", "Para mejor comprensión."], ["How much does this cost?", "¿Cuánto cuesta esto?", "En tiendas."], ["Where is the restroom?", "¿Dónde está el baño?", "'Restroom' es más educado que 'toilet'."], ["I am looking for...", "Estoy buscando...", "Al pedir direcciones o productos."], ["Have a wonderful day", "Que tenga un día maravilloso", "Despedida cordial."], ["Goodbye", "Adiós", "Despedida estándar."], ["Sincerely", "Atentamente", "Cierre de cartas o correos."], ["Best regards", "Saludos cordiales", "Cierre profesional de correos."], ["Appointment", "Cita (médica o profesional)", "Sustantivo."], ["Schedule", "Horario / Agenda", "Sustantivo."], ["Meeting", "Reunión", "Sustantivo."], ["Agreement", "Acuerdo / Contrato", "Sustantivo."], ["Opportunity", "Oportunidad", "Sustantivo."], ["Experience", "Experiencia", "Sustantivo."], ["Education", "Educación", "Sustantivo."], ["Knowledge", "Conocimiento", "Sustantivo."], ["Development", "Desarrollo", "Sustantivo."], ["Environment", "Medio ambiente / Entorno", "Sustantivo."], ["Government", "Gobierno", "Sustantivo."], ["Economy", "Economía", "Sustantivo."], ["Society", "Sociedad", "Sustantivo."], ["Community", "Comunidad", "Sustantivo."], ["Culture", "Cultura", "Sustantivo."], ["History", "Historia", "Sustantivo."], ["Science", "Ciencia", "Sustantivo."], ["Technology", "Tecnología", "Sustantivo."], ["Research", "Investigación", "Sustantivo."], ["Information", "Información", "Sustantivo incontable."], ["Communication", "Comunicación", "Sustantivo."], ["Responsibility", "Responsabilidad", "Sustantivo."], ["Decision", "Decisión", "Sustantivo."], ["Solution", "Solución", "Sustantivo."], ["Success", "Éxito", "Sustantivo."], ["Failure", "Fracaso", "Sustantivo."], ["Effort", "Esfuerzo", "Sustantivo."], ["Achievement", "Logro", "Sustantivo."], ["Goal / Purpose", "Meta / Propósito", "Sustantivo."], ["Strategy", "Estrategia", "Sustantivo."], ["Management", "Gerencia / Gestión", "Sustantivo."], ["Customer / Client", "Cliente", "Sustantivo."], ["Service", "Servicio", "Sustantivo."], ["Quality", "Calidad", "Sustantivo."], ["Price / Cost", "Precio / Costo", "Sustantivo."], ["Receipt", "Recibo / Factura", "La 'p' es muda."], ["Signature", "Firma", "Sustantivo."], ["Document", "Documento", "Sustantivo."], ["Passport", "Pasaporte", "Viajes."], ["Luggage / Baggage", "Equipaje", "Sustantivo incontable."], ["Departure", "Salida (vuelos/trenes)", "Viajes."], ["Arrival", "Llegada", "Viajes."], ["Reservation", "Reservación", "Hoteles/Restaurantes."], ["Emergency", "Emergencia", "Sustantivo."], ["Pharmacy", "Farmacia", "Salud."], ["Hospital", "Hospital", "Salud."], ["Insurance", "Seguro", "Trámites."], ["Account", "Cuenta (bancaria o usuario)", "Sustantivo."], ["Available", "Disponible", "Adjetivo."], ["Necessary", "Necesario", "Adjetivo."], ["Important", "Importante", "Adjetivo."], ["Possible", "Posible", "Adjetivo."], ["Impossible", "Imposible", "Adjetivo."], ["Different", "Diferente", "Adjetivo."], ["Similar", "Similar", "Adjetivo."], ["Accurate", "Preciso / Exacto", "Adjetivo."], ["Reliable", "Confiable", "Adjetivo."], ["Polite", "Educado / Cortés", "Adjetivo."], ["Rude", "Grosero / Descortés", "Adjetivo."], ["Grateful", "Agradecido", "Adjetivo."], ["Concerned", "Preocupado", "Adjetivo."], ["Confident", "Seguro de sí mismo", "Adjetivo."], ["To achieve", "Lograr / Alcanzar", "Verbo."], ["To improve", "Mejorar", "Verbo."], ["To provide", "Proveer / Suministrar", "Verbo."], ["To require", "Requerir", "Verbo."], ["To suggest", "Sugerir", "Verbo."], ["To recommend", "Recomendar", "Verbo."], ["To explain", "Explicar", "Verbo."], ["To describe", "Describir", "Verbo."], ["To consider", "Considerar", "Verbo."], ["To decide", "Decidir", "Verbo."], ["To confirm", "Confirmar", "Verbo."], ["To cancel", "Cancelar", "Verbo."], ["To postpone", "Posponer", "Verbo."], ["To attend", "Asistir (a un evento)", "Falso amigo: no es atender."], ["To assist", "Ayudar / Asistir", "Verbo."], ["To receive", "Recibir", "Verbo."], ["To deliver", "Entregar", "Verbo."], ["To purchase", "Comprar (formal)", "Sinónimo formal de 'buy'."], ["To afford", "Permitirse económicamente", "Verbo."], ["Therefore", "Por lo tanto", "Conector formal."], ["However", "Sin embargo", "Conector de contraste."], ["Furthermore", "Además", "Conector de adición."], ["Nevertheless", "No obstante", "Conector formal."], ["Although", "Aunque", "Conector."], ["Because of", "Debido a", "Preposición."], ["According to", "Según / De acuerdo con", "Para citar fuentes."], ["In order to", "Con el fin de / Para", "Propósito."], ["Regarding", "Con respecto a", "Muy usado en correos."], ["Currently", "Actualmente", "Falso amigo: no es 'corrientemente'."], ["Eventually", "Finalmente / Con el tiempo", "Falso amigo: no es 'eventualmente'."], ["Actually", "En realidad / De hecho", "Falso amigo: no es 'actualmente'."], ["Frequently", "Frecuentemente", "Adverbio."], ["Immediately", "Inmediatamente", "Adverbio."], ["Approximately", "Aproximadamente", "Adverbio."], ["Certainly", "Ciertamente / Por supuesto", "Adverbio."], ["Unfortunately", "Desafortunadamente", "Adverbio."], ["Fortunately", "Afortunadamente", "Adverbio."], ["Especially", "Especialmente", "Adverbio."], ["Particularly", "Particularmente", "Adverbio."], ["Completely", "Completamente", "Adverbio."], ["Entirely", "Enteramente", "Adverbio."], ["Carefully", "Cuidadosamente", "Adverbio."], ["Properly", "Adecuadamente", "Adverbio."], ["Successfully", "Exitosamente", "Adverbio."], ["Weather", "Clima", "Sustantivo."], ["Temperature", "Temperatura", "Sustantivo."], ["Direction", "Dirección (rumbo)", "Sustantivo."], ["Address", "Dirección (domicilio)", "Sustantivo."], ["Building", "Edificio", "Sustantivo."], ["Street", "Calle", "Sustantivo."], ["Avenue", "Avenida", "Sustantivo."], ["Bridge", "Puente", "Sustantivo."], ["Country", "País / Campo", "Sustantivo."], ["Capital", "Capital", "Sustantivo."], ["Language", "Idioma / Lenguaje", "Sustantivo."], ["Foreign", "Extranjero", "Adjetivo."], ["Citizen", "Ciudadano", "Sustantivo."], ["Law", "Ley", "Sustantivo."], ["Right", "Derecho / Correcto", "Sustantivo/Adjetivo."], ["Duty", "Deber / Obligación", "Sustantivo."], ["Health", "Salud", "Sustantivo."], ["Safety", "Seguridad", "Sustantivo."], ["Peace", "Paz", "Sustantivo."], ["Freedom", "Libertad", "Sustantivo."]], "Informal": [["Hey! / Hi!", "¡Hola! / ¡Ey!", "Saludo casual."], ["What's up?", "¿Qué tal? / ¿Qué pasa?", "Saludo muy común entre amigos."], ["How's it going?", "¿Cómo va todo?", "Saludo relajado."], ["Long time no see!", "¡Cuánto tiempo sin verte!", "Al reencontrarse."], ["Thanks a lot!", "¡Muchas gracias!", "Casual y cálido."], ["No problem", "No hay problema", "Respuesta relajada."], ["My bad", "Mala mía / Fue mi culpa", "Disculpa muy coloquial."], ["Never mind", "No importa / Olvídalo", "Para restar importancia."], ["I get it", "Lo capto / Ya entiendo", "Informal para 'I understand'."], ["I have no idea", "No tengo ni idea", "Muy natural."], ["Sounds good!", "¡Suena bien! / ¡Dale!", "Para aceptar un plan."], ["Awesome! / Cool!", "¡Genial! / ¡Chévere!", "Exclamación positiva."], ["Amazing!", "¡Increíble!", "Entusiasmo."], ["For real?", "¿En serio? / ¿De verdad?", "Slang cotidiano."], ["No way!", "¡De ninguna manera! / ¡No puede ser!", "Sorpresa."], ["By the way", "Por cierto", "Para cambiar de tema."], ["To be honest", "Para ser honesto", "Sinceridad."], ["I guess", "Supongo", "Duda ligera."], ["Kind of / Sort of", "Más o menos / Algo así", "Aproximación."], ["Hang out", "Pasar el rato / Salir", "Phrasal verb esencial."], ["Chill out", "Relajarse / Calmarse", "Phrasal verb."], ["Catch up", "Ponerse al día", "Al hablar tras tiempo sin verse."], ["Figure out", "Resolver / Descifrar", "Phrasal verb muy útil."], ["Give up", "Rendirse", "Phrasal verb."], ["Keep going", "Seguir adelante", "Ánimo."], ["Look for", "Buscar", "Phrasal verb."], ["Wake up", "Despertarse", "Rutina diaria."], ["Get up", "Levantarse de la cama", "Rutina diaria."], ["Go out", "Salir (de fiesta o paseo)", "Ocio."], ["Come back", "Regresar", "Movimiento."], ["Hurry up!", "¡Apúrate! / ¡Date prisa!", "Urgencia."], ["Calm down", "Cálmate", "Para tranquilizar."], ["Watch out! / Look out!", "¡Cuidado!", "Advertencia rápida."], ["Take care!", "¡Cuídate!", "Despedida afectuosa."], ["See ya!", "¡Nos vemos!", "Abreviación de 'See you'."], ["Later!", "¡Luego hablamos!", "Despedida rápida."], ["I'm starving", "Me muero de hambre", "Más intenso que 'hungry'."], ["I'm exhausted", "Estoy agotado", "Muy cansado."], ["I'm broke", "Estoy sin dinero / Pelando", "Coloquial."], ["Boring", "Aburrido (algo)", "Adjetivo."], ["Bored", "Aburrido (estar)", "Adjetivo."], ["Funny", "Gracioso", "Adjetivo."], ["Weird / Strange", "Raro / Extraño", "Adjetivo."], ["Crazy", "Loco", "Adjetivo."], ["Smart", "Inteligente / Listo", "Adjetivo."], ["Lazy", "Flojo / Perezoso", "Adjetivo."], ["Busy", "Ocupado", "Adjetivo."], ["Ready", "Listo / Preparado", "Adjetivo."], ["Tired", "Cansado", "Adjetivo."], ["Sleepy", "Con sueño", "Adjetivo."], ["Thirsty", "Con sed", "Adjetivo."], ["Hungry", "Con hambre", "Adjetivo."], ["Happy", "Feliz", "Adjetivo."], ["Sad", "Triste", "Adjetivo."], ["Angry / Mad", "Enojado", "Adjetivo."], ["Scared", "Asustado", "Adjetivo."], ["Excited", "Emocionado", "Falso amigo: no es excitado sexualmente."], ["Friend / Buddy / Pal", "Amigo / Pana / Compa", "Sustantivos."], ["Guy / Dude", "Tipo / Pana / Chamo", "Coloquial."], ["Kid", "Niño / Chico", "Coloquial."], ["Stuff / Things", "Cosas", "Sustantivo."], ["Money / Cash", "Dinero / Efectivo", "Sustantivo."], ["Job / Work", "Trabajo", "Sustantivo."], ["Home / House", "Casa / Hogar", "Sustantivo."], ["Room", "Habitación / Cuarto", "Sustantivo."], ["Phone", "Teléfono", "Sustantivo."], ["Computer / Laptop", "Computadora / Portátil", "Sustantivo."], ["Screen", "Pantalla", "Sustantivo."], ["Game", "Juego", "Sustantivo."], ["Movie", "Película", "Inglés americano."], ["Song", "Canción", "Sustantivo."], ["Book", "Libro", "Sustantivo."], ["Food", "Comida", "Sustantivo."], ["Water", "Agua", "Sustantivo."], ["Coffee", "Café", "Sustantivo."], ["Breakfast", "Desayuno", "Sustantivo."], ["Lunch", "Almuerzo", "Sustantivo."], ["Dinner", "Cena", "Sustantivo."], ["Snack", "Merienda / Bocadillo", "Sustantivo."], ["Car", "Carro / Coche", "Sustantivo."], ["Bus", "Autobús", "Sustantivo."], ["Train", "Tren", "Sustantivo."], ["Plane", "Avión", "Sustantivo."], ["Day", "Día", "Tiempo."], ["Night", "Noche", "Tiempo."], ["Today", "Hoy", "Tiempo."], ["Tomorrow", "Mañana", "Tiempo."], ["Yesterday", "Ayer", "Tiempo."], ["Now", "Ahora", "Tiempo."], ["Later", "Más tarde", "Tiempo."], ["Soon", "Pronto", "Tiempo."], ["Always", "Siempre", "Frecuencia."], ["Usually", "Usualmente", "Frecuencia."], ["Sometimes", "A veces", "Frecuencia."], ["Rarely", "Rara vez", "Frecuencia."], ["Never", "Nunca", "Frecuencia."], ["Maybe", "Tal vez / Quizás", "Probabilidad."], ["Of course", "Por supuesto", "Confirmación."], ["Definitely", "Definitivamente", "Confirmación."], ["Actually", "De hecho / En realidad", "Aclaración."], ["Literally", "Literalmente", "Muy usada por jóvenes."], ["Seriously?", "¿En serio?", "Pregunta."], ["Whatever", "Lo que sea / Como sea", "Indiferencia."], ["Anyway", "De todos modos / En fin", "Transición."], ["Good luck!", "¡Buena suerte!", "Deseo."], ["Have fun!", "¡Diviértete!", "Deseo."], ["Enjoy!", "¡Disfruta!", "Deseo."], ["Bless you!", "¡Salud! (al estornudar)", "Cortesía cotidiana."], ["Cheers!", "¡Salud! (al brindar) / ¡Gracias!", "Común en Reino Unido."], ["Welcome!", "¡Bienvenido!", "Recibimiento."], ["Please", "Por favor", "Básico."], ["Sorry", "Lo siento", "Básico."], ["Yes / Yeah / Yep", "Sí", "Variantes informales."], ["No / Nope", "No", "Variante informal."], ["Okay / Sure", "Está bien / Seguro", "Acuerdo."], ["Why?", "¿Por qué?", "Pregunta."], ["Because", "Porque", "Respuesta."], ["What?", "¿Qué?", "Pregunta."], ["Where?", "¿Dónde?", "Pregunta."], ["When?", "¿Cuándo?", "Pregunta."], ["Who?", "¿Quién?", "Pregunta."], ["Which?", "¿Cuál?", "Pregunta."], ["How?", "¿Cómo?", "Pregunta."], ["Big", "Grande", "Adjetivo."], ["Small / Little", "Pequeño", "Adjetivo."], ["Fast / Quick", "Rápido", "Adjetivo."], ["Slow", "Lento", "Adjetivo."], ["Hot", "Caliente", "Adjetivo."], ["Cold", "Frío", "Adjetivo."], ["New", "Nuevo", "Adjetivo."], ["Old", "Viejo", "Adjetivo."], ["Good", "Bueno", "Adjetivo."], ["Bad", "Malo", "Adjetivo."], ["Easy", "Fácil", "Adjetivo."], ["Hard / Difficult", "Difícil", "Adjetivo."], ["Right", "Derecha / Correcto", "Dirección/Estado."], ["Left", "Izquierda", "Dirección."], ["Up", "Arriba", "Dirección."], ["Down", "Abajo", "Dirección."], ["Here", "Aquí", "Lugar."], ["There", "Allí / Allá", "Lugar."], ["Everything", "Todo", "Pronombre."], ["Nothing", "Nada", "Pronombre."], ["Something", "Algo", "Pronombre."], ["Everyone", "Todos / Todo el mundo", "Pronombre."], ["Nobody", "Nadie", "Pronombre."], ["Somebody", "Alguien", "Pronombre."], ["World", "Mundo", "Sustantivo."], ["Life", "Vida", "Sustantivo."], ["Love", "Amor", "Sustantivo."]]}, "Francés": {"Formal": [["Bonjour", "Buenos días / Hola", "Saludo estándar durante el día."], ["Bonsoir", "Buenas tardes / Buenas noches", "Al caer la tarde."], ["Comment allez-vous ?", "¿Cómo está usted?", "Uso de 'vous' por respeto."], ["Je vais très bien, merci", "Estoy muy bien, gracias", "Respuesta educada."], ["Enchanté(e)", "Encantado(a)", "Al conocer a alguien."], ["Merci beaucoup", "Muchas gracias", "Agradecimiento."], ["Je vous en prie", "De nada / Por favor (pase)", "Respuesta muy educada."], ["S'il vous plaît", "Por favor (formal)", "Con 'vous'."], ["Excusez-moi", "Disculpe / Con permiso", "Para llamar la atención."], ["Pardonnez-moi", "Perdóneme", "Disculpa formal."], ["Je suis désolé(e)", "Lo siento mucho", "Expresar pena."], ["Parlez-vous espagnol ?", "¿Habla usted español?", "Inversión verbo-sujeto."], ["Je ne comprends pas", "No comprendo", "Negación con 'ne ... pas'."], ["Pouvez-vous répéter ?", "¿Puede usted repetir?", "Petición amable."], ["Parlez plus lentement, s'il vous plaît", "Hable más despacio, por favor", "Útil al aprender."], ["Combien ça coûte ?", "¿Cuánto cuesta esto?", "Para preguntar precios."], ["Où sont les toilettes ?", "¿Dónde están los baños?", "Pregunta esencial."], ["L'addition, s'il vous plaît", "La cuenta, por favor", "En el restaurante."], ["Un verre d'eau, s'il vous plaît", "Un vaso de agua, por favor", "Pedido básico."], ["Au revoir", "Adiós", "Despedida estándar."], ["Bonne journée", "Que tenga un buen día", "Despedida durante el día."], ["Bonne soirée", "Que tenga una buena noche", "Despedida al anochecer."], ["Bonne nuit", "Buenas noches (al dormir)", "Antes de acostarse."], ["À bientôt", "Hasta pronto", "Despedida cordial."], ["Bienvenue", "Bienvenido(a)", "Recibimiento."], ["Félicitations", "Felicitaciones", "Para logros."], ["Bon appétit", "Buen provecho", "Antes de comer."], ["Santé !", "¡Salud!", "Al brindar."], ["Comment vous appelez-vous ?", "¿Cómo se llama usted?", "Pregunta formal."], ["Je m'appelle...", "Me llamo...", "Presentación."], ["D'où venez-vous ?", "¿De dónde viene usted?", "Origen."], ["Je viens du Venezuela", "Vengo de Venezuela", "Origen."], ["Quelle heure est-il ?", "¿Qué hora es?", "Pregunta sobre la hora."], ["Quel jour sommes-nous ?", "¿Qué día es hoy?", "Fecha."], ["Aujourd'hui", "Hoy", "Tiempo."], ["Demain", "Mañana", "Tiempo."], ["Hier", "Ayer", "Tiempo."], ["Maintenant", "Ahora", "Tiempo."], ["Toujours", "Siempre", "Frecuencia."], ["Jamais", "Nunca", "Frecuencia."], ["Souvent", "A menudo", "Frecuencia."], ["Parfois", "A veces", "Frecuencia."], ["Monsieur", "Señor", "Tratamiento."], ["Madame", "Señora", "Tratamiento."], ["Mademoiselle", "Señorita", "Tratamiento."], ["Le travail", "El trabajo", "Sustantivo."], ["Le bureau", "La oficina / El escritorio", "Sustantivo."], ["La réunion", "La reunión", "Sustantivo."], ["Le rendez-vous", "La cita", "Sustantivo."], ["L'entreprise", "La empresa", "Sustantivo."], ["Le client", "El cliente", "Sustantivo."], ["Le contrat", "El contrato", "Sustantivo."], ["La signature", "La firma", "Sustantivo."], ["Le document", "El documento", "Sustantivo."], ["Le passeport", "El pasaporte", "Viajes."], ["Le billet", "El boleto / Billete", "Viajes."], ["La gare", "La estación de tren", "Lugar."], ["L'aéroport", "El aeropuerto", "Lugar."], ["L'hôtel", "El hotel", "Lugar."], ["La chambre", "La habitación", "Lugar."], ["La clé", "La llave", "Objeto."], ["L'hôpital", "El hospital", "Lugar."], ["La pharmacie", "La farmacia", "Lugar."], ["La banque", "El banco", "Lugar."], ["La poste", "El correo", "Lugar."], ["La bibliothèque", "La biblioteca", "Lugar."], ["Le musée", "El museo", "Lugar."], ["L'école", "La escuela", "Lugar."], ["L'université", "La universidad", "Lugar."], ["Le professeur", "El profesor", "Profesión."], ["L'étudiant", "El estudiante", "Profesión."], ["Le médecin", "El médico", "Profesión."], ["L'avocat", "El abogado / El aguacate", "Doble significado."], ["L'ingénieur", "El ingeniero", "Profesión."], ["La connaissance", "El conocimiento", "Concepto."], ["L'expérience", "La experiencia", "Concepto."], ["La réussite", "El éxito", "Concepto."], ["L'échec", "El fracaso", "Concepto."], ["L'effort", "El esfuerzo", "Concepto."], ["La solution", "La solución", "Concepto."], ["Le problème", "El problema", "Concepto."], ["La question", "La pregunta", "Concepto."], ["La réponse", "La respuesta", "Concepto."], ["L'idée", "La idea", "Concepto."], ["La vérité", "La verdad", "Concepto."], ["Le mensonge", "La mentira", "Concepto."], ["La liberté", "La libertad", "Concepto."], ["La paix", "La paz", "Concepto."], ["La justice", "La justicia", "Concepto."], ["La santé", "La salud", "Concepto."], ["La sécurité", "La seguridad", "Concepto."], ["L'environnement", "El medio ambiente", "Tema."], ["La nature", "La naturaleza", "Tema."], ["La science", "La ciencia", "Tema."], ["La technologie", "La tecnología", "Tema."], ["L'histoire", "La historia", "Tema."], ["La culture", "La cultura", "Tema."], ["La langue", "El idioma / La lengua", "Tema."], ["Le pays", "El país", "Geografía."], ["La ville", "La ciudad", "Geografía."], ["La rue", "La calle", "Geografía."], ["Le pont", "El puente", "Geografía."], ["À droite", "A la derecha", "Dirección."], ["À gauche", "A la izquierda", "Dirección."], ["Tout droit", "Todo derecho", "Dirección."], ["Près de", "Cerca de", "Ubicación."], ["Loin de", "Lejos de", "Ubicación."], ["Disponible", "Disponible", "Adjetivo."], ["Nécessaire", "Necesario", "Adjetivo."], ["Important", "Importante", "Adjetivo."], ["Possible", "Posible", "Adjetivo."], ["Différent", "Diferente", "Adjetivo."], ["Exact", "Exacto", "Adjetivo."], ["Poli", "Educado / Cortés", "Adjetivo."], ["Gratuit", "Gratis / Gratuito", "Adjetivo."], ["Cher", "Caro / Querido", "Adjetivo."], ["Comprendre", "Comprender", "Verbo."], ["Apprendre", "Aprender", "Verbo."], ["Enseigner", "Enseñar", "Verbo."], ["Expliquer", "Explicar", "Verbo."], ["Demander", "Pedir / Preguntar", "Verbo."], ["Répondre", "Responder", "Verbo."], ["Aider", "Ayudar", "Verbo."], ["Chercher", "Buscar", "Verbo."], ["Trouver", "Encontrar", "Verbo."], ["Choisir", "Elegir", "Verbo."], ["Décider", "Decidir", "Verbo."], ["Commencer", "Comenzar", "Verbo."], ["Finir", "Terminar", "Verbo."], ["Continuer", "Continuar", "Verbo."], ["Réussir", "Tener éxito / Lograr", "Verbo."], ["Voyager", "Viajar", "Verbo."], ["Arriver", "Llegar", "Verbo."], ["Partir", "Partir / Irse", "Verbo."], ["Entrer", "Entrar", "Verbo."], ["Sortir", "Salir", "Verbo."], ["Attendre", "Esperar", "Verbo."], ["Acheter", "Comprar", "Verbo."], ["Payer", "Pagar", "Verbo."], ["Cependant", "Sin embargo", "Conector formal."], ["Donc", "Por lo tanto / Entonces", "Conector."], ["Parce que", "Porque", "Conector."], ["Bien que", "Aunque", "Conector."], ["Peut-être", "Quizás / Tal vez", "Adverbio."], ["Certainement", "Ciertamente", "Adverbio."], ["Heureusement", "Afortunadamente", "Adverbio."], ["Malheureusement", "Desafortunadamente", "Adverbio."], ["Rapidement", "Rápidamente", "Adverbio."], ["Lentement", "Lentamente", "Adverbio."], ["Ensemble", "Juntos", "Adverbio."]], "Informal": [["Salut !", "¡Hola! / ¡Chao!", "Sirve para saludar y despedirse entre amigos."], ["Coucou !", "¡Hola! (muy cariñoso)", "Entre amigos cercanos o familia."], ["Ça va ?", "¿Qué tal? / ¿Todo bien?", "La pregunta más común."], ["Ça va bien, et toi ?", "Todo bien, ¿y tú?", "Respuesta casual."], ["Quoi de neuf ?", "¿Qué hay de nuevo?", "Saludo entre panas."], ["Rien de spécial", "Nada especial", "Respuesta típica."], ["Merci !", "¡Gracias!", "Corto."], ["De rien", "De nada", "Casual."], ["Pas de souci", "No hay problema / Sin rollo", "Muy natural."], ["S'il te plaît", "Por favor (tú)", "Con amigos."], ["Pardon", "Perdón / Disculpa", "Rápido."], ["Désolé", "Lo siento", "Casual."], ["Je sais", "Lo sé", "Verbo savoir."], ["Je ne sais pas / Chais pas", "No sé", "En la calle suena 'chais pas'."], ["J'ai compris", "Entendí", "Pasado compuesto."], ["C'est vrai ?", "¿Es verdad?", "Sorpresa."], ["Sérieux ?", "¿En serio?", "Coloquial."], ["Génial !", "¡Genial!", "Entusiasmo."], ["Super !", "¡Súper!", "Entusiasmo."], ["Cool !", "¡Chévere! / ¡Genial!", "Préstamo muy usado."], ["Incroyable !", "¡Increíble!", "Asombro."], ["Trop bien !", "¡Buenísimo! / ¡Demasiado bien!", "Muy juvenil."], ["C'est nul", "Es malísimo / Qué chimbo", "Crítica coloquial."], ["Bof", "Más o menos / Meh", "Expresión francesa clásica de indiferencia."], ["Ouf !", "¡Uff! / ¡Qué locura!", "Alivio o asombro."], ["T'inquiète", "No te preocupes", "Abreviación de 'Ne t'inquiète pas'."], ["D'accord / OK", "De acuerdo / Vale", "Acuerdo."], ["Bien sûr", "Por supuesto", "Confirmación."], ["Carrément !", "¡Totalmente! / ¡De una!", "Slang muy común."], ["Grave !", "¡Totalmente! / ¡Full!", "Jerga juvenil para estar de acuerdo."], ["Allez !", "¡Vamos! / ¡Dale!", "Ánimo."], ["On y va !", "¡Vámonos!", "Para salir."], ["Attends !", "¡Espera!", "Imperativo informal."], ["Regarde !", "¡Mira!", "Imperativo."], ["Écoute !", "¡Escucha!", "Imperativo."], ["Viens !", "¡Ven!", "Imperativo."], ["À plus !", "¡Nos vemos luego!", "Abreviación de 'À plus tard'."], ["À demain !", "¡Hasta mañana!", "Despedida."], ["Ciao !", "¡Chao!", "Muy usado en Francia."], ["Bisous", "Besos", "Despedida cariñosa en mensajes."], ["J'ai faim", "Tengo hambre", "Literal: tengo hambre."], ["J'ai soif", "Tengo sed", "Literal: tengo sed."], ["J'ai sommeil", "Tengo sueño", "Literal: tengo sueño."], ["Je suis fatigué(e)", "Estoy cansado(a)", "Estado."], ["J'en ai marre", "Estoy harto", "Expresión muy francesa."], ["C'est parti !", "¡Arrancamos! / ¡Vamos allá!", "Inicio."], ["L'ami / Le pote", "El amigo / El pana", "'Pote' es muy coloquial."], ["Le mec", "El tipo / El chamo", "Coloquial."], ["La meuf", "La chica / La chamo", "Verlan juvenil."], ["La famille", "La familia", "Sustantivo."], ["Le frère", "El hermano", "Sustantivo."], ["La sœur", "La hermana", "Sustantivo."], ["Le père / Papa", "El padre / Papá", "Sustantivo."], ["La mère / Maman", "La madre / Mamá", "Sustantivo."], ["La maison", "La casa", "Sustantivo."], ["Le portable", "El teléfono celular", "En Francia se dice 'portable'."], ["L'ordi", "La computadora", "Abreviación de 'ordinateur'."], ["Le jeu", "El juego", "Sustantivo."], ["Le film", "La película", "Sustantivo."], ["La musique", "La música", "Sustantivo."], ["La chanson", "La canción", "Sustantivo."], ["Le livre", "El libro", "Sustantivo."], ["L'argent / Le fric", "El dinero / La plata", "'Fric' es coloquial."], ["Le boulot", "El trabajo / La chamba", "Coloquial para 'travail'."], ["La bouffe", "La comida", "Coloquial para 'nourriture'."], ["L'eau", "El agua", "Sustantivo."], ["Le café", "El café", "Sustantivo."], ["Le pain", "El pan", "Sustantivo."], ["Le fromage", "El queso", "Sustantivo."], ["La voiture", "El carro / Coche", "Sustantivo."], ["Le vélo", "La bicicleta", "Sustantivo."], ["Le bus", "El autobús", "Sustantivo."], ["Le métro", "El metro", "Sustantivo."], ["Le chien", "El perro", "Animal."], ["Le chat", "El gato", "Animal."], ["Le soleil", "El sol", "Naturaleza."], ["La lune", "La luna", "Naturaleza."], ["La pluie", "La lluvia", "Clima."], ["Le vent", "El viento", "Clima."], ["La mer", "El mar", "Naturaleza."], ["La montagne", "La montaña", "Naturaleza."], ["Le ciel", "El cielo", "Naturaleza."], ["Le monde", "El mundo", "Sustantivo."], ["La vie", "La vida", "Sustantivo."], ["L'amour", "El amor", "Sustantivo."], ["Le cœur", "El corazón", "Cuerpo."], ["La tête", "La cabeza", "Cuerpo."], ["Les yeux", "Los ojos", "Cuerpo."], ["La main", "La mano", "Cuerpo."], ["Le pied", "El pie", "Cuerpo."], ["Grand", "Grande", "Adjetivo."], ["Petit", "Pequeño", "Adjetivo."], ["Bon", "Bueno", "Adjetivo."], ["Mauvais", "Malo", "Adjetivo."], ["Beau / Belle", "Bonito / Hermoso", "Adjetivo."], ["Joli", "Lindo", "Adjetivo."], ["Drôle", "Gracioso", "Adjetivo."], ["Bizarre", "Raro / Extraño", "Adjetivo."], ["Facile", "Fácil", "Adjetivo."], ["Difficile", "Difícil", "Adjetivo."], ["Rapide", "Rápido", "Adjetivo."], ["Lent", "Lento", "Adjetivo."], ["Chaud", "Caliente", "Adjetivo."], ["Froid", "Frío", "Adjetivo."], ["Nouveau", "Nuevo", "Adjetivo."], ["Vieux", "Viejo", "Adjetivo."], ["Heureux", "Feliz", "Adjetivo."], ["Triste", "Triste", "Adjetivo."], ["Fâché", "Enojado", "Adjetivo."], ["Prêt", "Listo", "Adjetivo."], ["Libre", "Libre", "Adjetivo."], ["Occupé", "Ocupado", "Adjetivo."], ["Rouge", "Rojo", "Color."], ["Bleu", "Azul", "Color."], ["Vert", "Verde", "Color."], ["Jaune", "Amarillo", "Color."], ["Noir", "Negro", "Color."], ["Blanc", "Blanco", "Color."], ["Manger", "Comer", "Verbo."], ["Boire", "Beber", "Verbo."], ["Dormir", "Dormir", "Verbo."], ["Parler", "Hablar", "Verbo."], ["Écouter", "Escuchar", "Verbo."], ["Regarder", "Mirar", "Verbo."], ["Voir", "Ver", "Verbo."], ["Lire", "Leer", "Verbo."], ["Écrire", "Escribir", "Verbo."], ["Jouer", "Jugar", "Verbo."], ["Chanter", "Cantar", "Verbo."], ["Danser", "Bailar", "Verbo."], ["Courir", "Correr", "Verbo."], ["Marcher", "Caminar", "Verbo."], ["Aller", "Ir", "Verbo."], ["Venir", "Venir", "Verbo."], ["Faire", "Hacer", "Verbo."], ["Dire", "Decir", "Verbo."], ["Pouvoir", "Poder", "Verbo."], ["Vouloir", "Querer", "Verbo."], ["Aimer", "Gustar / Amar", "Verbo."], ["Adorer", "Encantar", "Verbo."], ["Détester", "Odiar", "Verbo."], ["Pourquoi ?", "¿Por qué?", "Pregunta."], ["Comment ?", "¿Cómo?", "Pregunta."], ["Quand ?", "¿Cuándo?", "Pregunta."], ["Où ?", "¿Dónde?", "Pregunta."], ["Qui ?", "¿Quién?", "Pregunta."], ["Quoi ?", "¿Qué?", "Pregunta."], ["Ici", "Aquí", "Lugar."], ["Là-bas", "Allá", "Lugar."], ["Tout", "Todo", "Pronombre."]]}, "Portugués de Brasil": {"Formal": [["Bom dia", "Buenos días", "Saludo matutino."], ["Boa tarde", "Buenas tardes", "Saludo vespertino."], ["Boa noite", "Buenas noches", "Al llegar o despedirse de noche."], ["Como o senhor está?", "¿Cómo está usted? (masculino)", "En Brasil se usa 'o senhor' para respeto."], ["Como a senhora está?", "¿Cómo está usted? (femenino)", "Forma respetuosa femenina."], ["Muito prazer", "Mucho gusto", "Al presentarse."], ["Prazer em conhecê-lo", "Un placer conocerlo", "Muy educado."], ["Muito obrigado / obrigada", "Muchas gracias", "Hombres: obrigado; Mujeres: obrigada."], ["De nada / Não há de quê", "De nada", "Respuesta cortés."], ["Pois não", "Dígame / ¿En qué puedo ayudarle?", "Muy común en atención al público."], ["Com licença", "Con permiso", "Para pasar o interrumpir."], ["Desculpe-me / Perdão", "Discúlpeme / Perdón", "Disculpa formal."], ["Por favor / Por gentileza", "Por favor / Por gentileza", "'Por gentileza' es muy educado."], ["O senhor fala espanhol?", "¿Usted habla español?", "Pregunta cortés."], ["Eu não entendo", "No entiendo", "Expresión clara."], ["Poderia repetir, por favor?", "¿Podría repetir, por favor?", "Condicional de cortesía."], ["Fale mais devagar, por favor", "Hable más despacio, por favor", "Para comprender mejor."], ["Quanto custa isto?", "¿Cuánto cuesta esto?", "Para preguntar precios."], ["Onde fica o banheiro?", "¿Dónde queda el baño?", "Pregunta esencial."], ["A conta, por favor", "La cuenta, por favor", "En restaurantes."], ["Um copo d'água, por favor", "Un vaso de agua, por favor", "Pedido."], ["Tenha um bom dia", "Que tenga un buen día", "Despedida cordial."], ["Até logo", "Hasta luego", "Despedida estándar."], ["Adeus", "Adiós", "Despedida definitiva o muy formal."], ["Bem-vindo / Bem-vinda", "Bienvenido / Bienvenida", "Recibimiento."], ["Parabéns", "Felicidades / Enhorabuena", "Para cumpleaños o logros."], ["Bom apetite", "Buen provecho", "Antes de comer."], ["Saúde!", "¡Salud!", "Al brindar o estornudar."], ["Qual é o seu nome?", "¿Cuál es su nombre?", "Pregunta formal."], ["Meu nome é...", "Mi nombre es...", "Presentación."], ["De onde o senhor é?", "¿De dónde es usted?", "Origen."], ["Sou da Venezuela", "Soy de Venezuela", "Origen."], ["Que horas são?", "¿Qué hora es?", "Pregunta sobre la hora."], ["Que dia é hoje?", "¿Qué día es hoy?", "Fecha."], ["Hoje", "Hoy", "Tiempo."], ["Amanhã", "Mañana", "Tiempo."], ["Ontem", "Ayer", "Tiempo."], ["Agora", "Ahora", "Tiempo."], ["Sempre", "Siempre", "Frecuencia."], ["Nunca", "Nunca", "Frecuencia."], ["Frequentemente", "Frecuentemente", "Frecuencia."], ["Às vezes", "A veces", "Frecuencia."], ["O trabalho", "El trabajo", "Sustantivo."], ["O escritório", "La oficina", "Falso amigo: no es escritorio."], ["A reunião", "La reunión", "Sustantivo."], ["O compromisso", "La cita / El compromiso", "Sustantivo."], ["A empresa", "La empresa", "Sustantivo."], ["O cliente", "El cliente", "Sustantivo."], ["O contrato", "El contrato", "Sustantivo."], ["A assinatura", "La firma", "Sustantivo."], ["O documento", "El documento", "Sustantivo."], ["O passaporte", "El pasaporte", "Viajes."], ["A passagem", "El boleto / Pasaje", "Viajes."], ["A estação", "La estación", "Lugar."], ["O aeroporto", "El aeropuerto", "Lugar."], ["O hotel", "El hotel", "Lugar."], ["O quarto", "La habitación", "Lugar."], ["A chave", "La llave", "Objeto."], ["O hospital", "El hospital", "Lugar."], ["A farmácia", "La farmacia", "Lugar."], ["O banco", "El banco", "Lugar."], ["Os correios", "El correo", "Lugar."], ["A biblioteca", "La biblioteca", "Lugar."], ["O museu", "El museo", "Lugar."], ["A escola", "La escuela", "Lugar."], ["A universidade", "La universidad", "Lugar."], ["O professor", "El profesor", "Profesión."], ["O estudante / O aluno", "El estudiante / El alumno", "Profesión."], ["O médico", "El médico", "Profesión."], ["O advogado", "El abogado", "Profesión."], ["O engenheiro", "El ingeniero", "Profesión."], ["O conhecimento", "El conocimiento", "Concepto."], ["A experiência", "La experiencia", "Concepto."], ["O sucesso", "El éxito", "Falso amigo: no es suceso."], ["O fracasso", "El fracaso", "Concepto."], ["O esforço", "El esfuerzo", "Concepto."], ["A solução", "La solución", "Concepto."], ["O problema", "El problema", "Concepto."], ["A pergunta", "La pregunta", "Concepto."], ["A resposta", "La respuesta", "Concepto."], ["A ideia", "La idea", "Concepto."], ["A verdade", "La verdad", "Concepto."], ["A mentira", "La mentira", "Concepto."], ["A liberdade", "La libertad", "Concepto."], ["A paz", "La paz", "Concepto."], ["A justiça", "La justicia", "Concepto."], ["A saúde", "La salud", "Concepto."], ["A segurança", "La seguridad", "Concepto."], ["O meio ambiente", "El medio ambiente", "Tema."], ["A natureza", "La naturaleza", "Tema."], ["A ciência", "La ciencia", "Tema."], ["A tecnologia", "La tecnología", "Tema."], ["A história", "La historia", "Tema."], ["A cultura", "La cultura", "Tema."], ["O idioma / A língua", "El idioma / La lengua", "Tema."], ["O país", "El país", "Geografía."], ["A cidade", "La ciudad", "Geografía."], ["A rua", "La calle", "Geografía."], ["A ponte", "El puente", "Geografía."], ["À direita", "A la derecha", "Dirección."], ["À esquerda", "A la izquierda", "Dirección."], ["Em frente / Direto", "De frente / Derecho", "Dirección."], ["Perto de", "Cerca de", "Ubicación."], ["Longe de", "Lejos de", "Ubicación."], ["Disponível", "Disponible", "Adjetivo."], ["Necessário", "Necesario", "Adjetivo."], ["Importante", "Importante", "Adjetivo."], ["Possível", "Posible", "Adjetivo."], ["Diferente", "Diferente", "Adjetivo."], ["Exato", "Exacto", "Adjetivo."], ["Educado", "Educado / Cortés", "Adjetivo."], ["Gratuito", "Gratuito", "Adjetivo."], ["Caro", "Caro", "Adjetivo."], ["Barato", "Barato", "Adjetivo."], ["Compreender / Entender", "Comprender / Entender", "Verbo."], ["Aprender", "Aprender", "Verbo."], ["Ensinar", "Enseñar", "Verbo."], ["Explicar", "Explicar", "Verbo."], ["Pedir / Perguntar", "Pedir / Preguntar", "Verbo."], ["Responder", "Responder", "Verbo."], ["Ajudar", "Ayudar", "Verbo."], ["Procurar", "Buscar", "Falso amigo: no es procurar."], ["Encontrar / Achar", "Encontrar", "Verbo."], ["Escolher", "Elegir / Escoger", "Verbo."], ["Decidir", "Decidir", "Verbo."], ["Começar", "Comenzar", "Verbo."], ["Terminar", "Terminar", "Verbo."], ["Continuar", "Continuar", "Verbo."], ["Conseguir", "Conseguir / Lograr", "Verbo."], ["Viajar", "Viajar", "Verbo."], ["Chegar", "Llegar", "Verbo."], ["Partir / Sair", "Partir / Salir", "Verbo."], ["Entrar", "Entrar", "Verbo."], ["Esperar", "Esperar", "Verbo."], ["Comprar", "Comprar", "Verbo."], ["Pagar", "Pagar", "Verbo."], ["Porém / Contudo", "Sin embargo", "Conector formal."], ["Portanto", "Por lo tanto", "Conector formal."], ["Porque", "Porque", "Conector."], ["Embora", "Aunque", "Conector."], ["Talvez", "Tal vez / Quizás", "Adverbio."], ["Certamente", "Ciertamente", "Adverbio."], ["Felizmente", "Afortunadamente", "Adverbio."], ["Infelizmente", "Desafortunadamente", "Adverbio."], ["Rapidamente", "Rápidamente", "Adverbio."], ["Devagar", "Despacio / Lentamente", "Adverbio."], ["Juntos", "Juntos", "Adverbio."], ["Atenciosamente", "Atentamente", "Cierre de correos."], ["Cordialmente", "Cordialmente", "Cierre de correos."], ["Com todo respeito", "Con todo respeto", "Fórmula de cortesía."]], "Informal": [["Oi! / Olá!", "¡Hola!", "'Oi' es el saludo más brasileño y casual."], ["E aí?", "¿Qué tal? / ¿Qué onda?", "Saludo súper coloquial."], ["Tudo bem? / Tudo bom?", "¿Todo bien?", "Clásico de Brasil."], ["Tudo ótimo!", "¡Todo excelente!", "Respuesta positiva."], ["Beleza?", "¿Todo bien? / ¿Chévere?", "Slang muy común."], ["Valeu!", "¡Gracias! / ¡Dale!", "Agradecimiento muy informal."], ["Brigado / Brigada", "Gracias (corto)", "Abreviación hablada de obrigado."], ["Imagina / Capaz", "De nada / No hay de qué", "Respuestas muy brasileñas."], ["Tranquilo / Suave", "Tranquilo / Sin problema", "Expresión relajada."], ["Foi mal", "Mala mía / Perdón", "Disculpa coloquial."], ["Poxa / Nossa!", "¡Caramba! / ¡Vaya!", "Exclamación de sorpresa."], ["Sério?", "¿En serio?", "Pregunta."], ["Com certeza!", "¡Con seguridad! / ¡Claro!", "Confirmación."], ["Legal! / Bacana!", "¡Genial! / ¡Chévere!", "Muy usadas."], ["Massa! / Show!", "¡Brutal! / ¡Espectacular!", "Jerga positiva."], ["Maneiro!", "¡Chido! / ¡Genial!", "Común en Río de Janeiro."], ["Que chato!", "¡Qué fastidio! / ¡Qué aburrido!", "Expresión cotidiana."], ["Saudade", "Nostalgia / Extrañar", "Palabra emblemática del portugués."], ["Cafuné", "Acariciar el cabello", "Palabra tierna brasileña."], ["Bate-papo", "Charla / Conversación", "Sustantivo."], ["Fala, mano! / Cara!", "¡Habla, hermano! / ¡Chamo!", "'Cara' significa tipo/pana."], ["Galera", "La gente / El grupo / Los panas", "Para dirigirse a un grupo."], ["Amigo / Parceiro", "Amigo / Parcero", "Sustantivos."], ["Bora! / Vamos nessa!", "¡Vámonos! / ¡Dale!", "'Bora' viene de 'vamos embora'."], ["Espera aí", "Espera un momento", "Casual."], ["Olha só!", "¡Mira nada más!", "Llamar atención."], ["Escuta!", "¡Escucha!", "Imperativo."], ["Vem cá!", "¡Ven acá!", "Imperativo."], ["Tchau!", "¡Chao!", "Despedida común."], ["Falou!", "¡Nos vemos! / ¡Listo!", "Despedida muy informal."], ["Até mais!", "¡Hasta luego!", "Despedida."], ["A gente se vê", "Nos vemos", "'A gente' significa 'nosotros'."], ["Estou com fome", "Tengo hambre", "Literal: estoy con hambre."], ["Estou com sede", "Tengo sed", "Estado."], ["Estou com sono", "Tengo sueño", "Estado."], ["Estou cansado(a)", "Estoy cansado(a)", "Estado."], ["Tô sem grana", "Estoy sin dinero", "'Grana' es jerga para dinero."], ["A casa", "La casa", "Sustantivo."], ["O celular", "El teléfono celular", "En Brasil se dice 'celular'."], ["O computador", "La computadora", "Sustantivo."], ["O jogo", "El juego", "Sustantivo."], ["O filme", "La película", "Sustantivo."], ["A música", "La música", "Sustantivo."], ["A canção", "La canción", "Sustantivo."], ["O livro", "El libro", "Sustantivo."], ["O dinheiro", "El dinero", "Sustantivo."], ["O trampo", "El trabajo / La chamba", "Jerga para trabajo."], ["A comida", "La comida", "Sustantivo."], ["A água", "El agua", "Sustantivo."], ["O café", "El café", "Sustantivo."], ["O pão", "El pan", "Sustantivo."], ["O queijo", "El queso", "Sustantivo."], ["O carro", "El carro", "Sustantivo."], ["A bicicleta / A bike", "La bicicleta", "Sustantivo."], ["O ônibus", "El autobús", "Sustantivo."], ["O metrô", "El metro", "Sustantivo."], ["O cachorro", "El perro", "En Brasil se usa más que 'cão'."], ["O gato", "El gato", "Animal."], ["O sol", "El sol", "Naturaleza."], ["A lua", "La luna", "Naturaleza."], ["A chuva", "La lluvia", "Clima."], ["O vento", "El viento", "Clima."], ["O mar", "El mar", "Naturaleza."], ["A praia", "La playa", "Muy importante en Brasil."], ["O céu", "El cielo", "Naturaleza."], ["O mundo", "El mundo", "Sustantivo."], ["A vida", "La vida", "Sustantivo."], ["O amor", "El amor", "Sustantivo."], ["O coração", "El corazón", "Cuerpo."], ["A cabeça", "La cabeza", "Cuerpo."], ["Os olhos", "Los ojos", "Cuerpo."], ["A mão", "La mano", "Cuerpo."], ["O pé", "El pie", "Cuerpo."], ["A família", "La familia", "Familia."], ["O pai", "El padre / Papá", "Familia."], ["A mãe", "La madre / Mamá", "Familia."], ["O irmão", "El hermano", "Familia."], ["A irmã", "La hermana", "Familia."], ["Grande", "Grande", "Adjetivo."], ["Pequeno", "Pequeño", "Adjetivo."], ["Bom / Boa", "Bueno / Buena", "Adjetivo."], ["Ruim / Mau", "Malo", "Adjetivo."], ["Bonito / Lindo", "Bonito / Lindo", "Adjetivo."], ["Engraçado", "Gracioso", "Falso amigo: no es engrasado."], ["Estranho", "Extraño / Raro", "Adjetivo."], ["Fácil", "Fácil", "Adjetivo."], ["Difícil", "Difícil", "Adjetivo."], ["Rápido", "Rápido", "Adjetivo."], ["Lento", "Lento", "Adjetivo."], ["Quente", "Caliente", "Adjetivo."], ["Frio", "Frío", "Adjetivo."], ["Novo", "Nuevo", "Adjetivo."], ["Velho", "Viejo", "Adjetivo."], ["Feliz", "Feliz", "Adjetivo."], ["Triste", "Triste", "Adjetivo."], ["Bravo / Com raiva", "Enojado", "Adjetivo."], ["Pronto", "Listo / Terminado", "Falso amigo: no significa 'pronto' de tiempo."], ["Livre", "Libre", "Adjetivo."], ["Ocupado", "Ocupado", "Adjetivo."], ["Vermelho", "Rojo", "Color."], ["Azul", "Azul", "Color."], ["Verde", "Verde", "Color."], ["Amarelo", "Amarillo", "Color."], ["Preto", "Negro", "Color."], ["Branco", "Blanco", "Color."], ["Comer", "Comer", "Verbo."], ["Beber / Tomar", "Beber / Tomar", "Verbo."], ["Dormir", "Dormir", "Verbo."], ["Falar", "Hablar", "Verbo."], ["Escutar / Ouvir", "Escuchar / Oír", "Verbo."], ["Olhar", "Mirar", "Verbo."], ["Ver", "Ver", "Verbo."], ["Ler", "Leer", "Verbo."], ["Escrever", "Escribir", "Verbo."], ["Jogar / Brincar", "Jugar", "Jogar (deportes/videojuegos), Brincar (niños)."], ["Cantar", "Cantar", "Verbo."], ["Dançar", "Bailar", "Verbo."], ["Correr", "Correr", "Verbo."], ["Andar / Caminhar", "Caminar", "Verbo."], ["Ir", "Ir", "Verbo."], ["Vir", "Venir", "Verbo."], ["Fazer", "Hacer", "Verbo."], ["Dizer", "Decir", "Verbo."], ["Poder", "Poder", "Verbo."], ["Querer", "Querer", "Verbo."], ["Gostar", "Gustar", "Usa 'gostar de'."], ["Amar", "Amar", "Verbo."], ["Odiar", "Odiar", "Verbo."], ["Por quê?", "¿Por qué?", "Pregunta."], ["Como?", "¿Cómo?", "Pregunta."], ["Quando?", "¿Cuándo?", "Pregunta."], ["Onde?", "¿Dónde?", "Pregunta."], ["Quem?", "¿Quién?", "Pregunta."], ["O quê?", "¿Qué?", "Pregunta."], ["Aqui", "Aquí", "Lugar."], ["Lá / Ali", "Allá / Allí", "Lugar."], ["Tudo", "Todo", "Pronombre."], ["Nada", "Nada", "Pronombre."], ["Algo", "Algo", "Pronombre."], ["Todo mundo", "Todo el mundo", "Pronombre."], ["Ninguém", "Nadie", "Pronombre."], ["Alguém", "Alguien", "Pronombre."], ["Sim", "Sí", "Afirmación."], ["Não", "No", "Negación."], ["Claro!", "¡Claro!", "Afirmación."], ["Boa sorte!", "¡Buena suerte!", "Deseo."], ["Divirta-se!", "¡Diviértete!", "Deseo."], ["Cuide-se!", "¡Cuídate!", "Despedida."], ["Kkkk (risas)", "Jajaja (en chat)", "Así se ríen los brasileños por texto."], ["Pode deixar!", "¡Déjalo por mi cuenta! / ¡Cuenta con eso!", "Confirmación muy brasileña."]]}, "Alemán": {"Formal": [["Guten Morgen", "Buenos días", "Saludo matutino."], ["Guten Tag", "Buenas tardes / Buen día", "Saludo estándar durante el día."], ["Guten Abend", "Buenas noches (al llegar)", "Saludo nocturno."], ["Wie geht es Ihnen?", "¿Cómo está usted?", "Uso de 'Ihnen' (usted)."], ["Mir geht es sehr gut, danke", "Estoy muy bien, gracias", "Respuesta formal."], ["Freut mich, Sie kennenzulernen", "Encantado de conocerle", "Presentación."], ["Vielen Dank", "Muchas gracias", "Agradecimiento."], ["Bitte schön / Gern geschehen", "De nada / Con mucho gusto", "Respuesta cortés."], ["Entschuldigung", "Disculpe / Perdón", "Para pedir permiso o disculparse."], ["Es tut mir sehr leid", "Lo siento mucho", "Disculpa profunda."], ["Sprechen Sie Spanisch?", "¿Habla usted español?", "Pregunta formal."], ["Ich verstehe nicht", "No entiendo", "Expresión básica."], ["Können Sie das bitte wiederholen?", "¿Puede repetir eso, por favor?", "Petición educada."], ["Bitte sprechen Sie langsamer", "Por favor hable más despacio", "Para comprender mejor."], ["Wie viel kostet das?", "¿Cuánto cuesta esto?", "Para comprar."], ["Wo ist die Toilette?", "¿Dónde está el baño?", "Pregunta esencial."], ["Die Rechnung, bitte", "La cuenta, por favor", "En restaurantes."], ["Ein Glas Wasser, bitte", "Un vaso de agua, por favor", "Pedido."], ["Auf Wiedersehen", "Adiós (hasta la vista)", "Despedida formal."], ["Gute Nacht", "Buenas noches (al dormir)", "Antes de acostarse."], ["Willkommen", "Bienvenido", "Recibimiento."], ["Herzlichen Glückwunsch", "Felicidades / Enhorabuena", "Para logros o cumpleaños."], ["Guten Appetit", "Buen provecho", "Antes de comer."], ["Gesundheit!", "¡Salud! (al estornudar)", "Cortesía."], ["Prost! / Zum Wohl!", "¡Salud! (al brindar)", "Brindis."], ["Wie heißen Sie?", "¿Cómo se llama usted?", "Pregunta formal."], ["Ich heiße...", "Me llamo...", "Presentación."], ["Woher kommen Sie?", "¿De dónde viene usted?", "Origen."], ["Ich komme aus Venezuela", "Vengo de Venezuela", "Origen."], ["Wie spät ist es?", "¿Qué hora es?", "Pregunta sobre la hora."], ["Welcher Tag ist heute?", "¿Qué día es hoy?", "Fecha."], ["Heute", "Hoy", "Tiempo."], ["Morgen", "Mañana", "Tiempo."], ["Gestern", "Ayer", "Tiempo."], ["Jetzt", "Ahora", "Tiempo."], ["Immer", "Siempre", "Frecuencia."], ["Nie / Niemals", "Nunca", "Frecuencia."], ["Oft", "A menudo", "Frecuencia."], ["Manchmal", "A veces", "Frecuencia."], ["Herr", "Señor", "Tratamiento."], ["Frau", "Señora", "Tratamiento."], ["Die Arbeit", "El trabajo", "Sustantivo."], ["Das Büro", "La oficina", "Sustantivo."], ["Die Besprechung", "La reunión", "Sustantivo."], ["Der Termin", "La cita", "Sustantivo."], ["Die Firma", "La empresa", "Sustantivo."], ["Der Kunde", "El cliente", "Sustantivo."], ["Der Vertrag", "El contrato", "Sustantivo."], ["Die Unterschrift", "La firma", "Sustantivo."], ["Das Dokument", "El documento", "Sustantivo."], ["Der Reisepass", "El pasaporte", "Viajes."], ["Die Fahrkarte", "El boleto de transporte", "Viajes."], ["Der Bahnhof", "La estación de tren", "Lugar."], ["Der Flughafen", "El aeropuerto", "Lugar."], ["Das Hotel", "El hotel", "Lugar."], ["Das Zimmer", "La habitación", "Lugar."], ["Der Schlüssel", "La llave", "Objeto."], ["Das Krankenhaus", "El hospital", "Lugar."], ["Die Apotheke", "La farmacia", "Lugar."], ["Die Bank", "El banco", "Lugar."], ["Die Post", "El correo", "Lugar."], ["Die Bibliothek", "La biblioteca", "Lugar."], ["Das Museum", "El museo", "Lugar."], ["Die Schule", "La escuela", "Lugar."], ["Die Universität", "La universidad", "Lugar."], ["Der Lehrer", "El profesor", "Profesión."], ["Der Student", "El estudiante", "Profesión."], ["Der Arzt", "El médico", "Profesión."], ["Der Anwalt", "El abogado", "Profesión."], ["Der Ingenieur", "El ingeniero", "Profesión."], ["Das Wissen", "El conocimiento", "Concepto."], ["Die Erfahrung", "La experiencia", "Concepto."], ["Der Erfolg", "El éxito", "Concepto."], ["Der Misserfolg", "El fracaso", "Concepto."], ["Die Anstrengung", "El esfuerzo", "Concepto."], ["Die Lösung", "La solución", "Concepto."], ["Das Problem", "El problema", "Concepto."], ["Die Frage", "La pregunta", "Concepto."], ["Die Antwort", "La respuesta", "Concepto."], ["Die Idee", "La idea", "Concepto."], ["Die Wahrheit", "La verdad", "Concepto."], ["Die Lüge", "La mentira", "Concepto."], ["Die Freiheit", "La libertad", "Concepto."], ["Der Frieden", "La paz", "Concepto."], ["Die Gerechtigkeit", "La justicia", "Concepto."], ["Die Gesundheit", "La salud", "Concepto."], ["Die Sicherheit", "La seguridad", "Concepto."], ["Die Umwelt", "El medio ambiente", "Tema."], ["Die Natur", "La naturaleza", "Tema."], ["Die Wissenschaft", "La ciencia", "Tema."], ["Die Technologie", "La tecnología", "Tema."], ["Die Geschichte", "La historia", "Tema."], ["Die Kultur", "La cultura", "Tema."], ["Die Sprache", "El idioma / La lengua", "Tema."], ["Das Land", "El país", "Geografía."], ["Die Stadt", "La ciudad", "Geografía."], ["Die Straße", "La calle", "Geografía."], ["Die Brücke", "El puente", "Geografía."], ["Rechts", "A la derecha", "Dirección."], ["Links", "A la izquierda", "Dirección."], ["Geradeaus", "Todo derecho", "Dirección."], ["In der Nähe", "Cerca", "Ubicación."], ["Weit weg", "Lejos", "Ubicación."], ["Verfügbar", "Disponible", "Adjetivo."], ["Notwendig", "Necesario", "Adjetivo."], ["Wichtig", "Importante", "Adjetivo."], ["Möglich", "Posible", "Adjetivo."], ["Unmöglich", "Imposible", "Adjetivo."], ["Anders / Verschieden", "Diferente", "Adjetivo."], ["Genau", "Exacto", "Adjetivo."], ["Höflich", "Educado / Cortés", "Adjetivo."], ["Kostenlos", "Gratis", "Adjetivo."], ["Teuer", "Caro", "Adjetivo."], ["Billig / Günstig", "Barato / Económico", "Adjetivo."], ["Verstehen", "Comprender / Entender", "Verbo."], ["Lernen", "Aprender", "Verbo."], ["Lehren / Unterrichten", "Enseñar", "Verbo."], ["Erklären", "Explicar", "Verbo."], ["Fragen", "Preguntar", "Verbo."], ["Antworten", "Responder", "Verbo."], ["Helfen", "Ayudar", "Verbo."], ["Suchen", "Buscar", "Verbo."], ["Finden", "Encontrar", "Verbo."], ["Wählen", "Elegir", "Verbo."], ["Entscheiden", "Decidir", "Verbo."], ["Beginnen / Anfangen", "Comenzar", "Verbo."], ["Beenden", "Terminar", "Verbo."], ["Weitermachen", "Continuar", "Verbo."], ["Reisen", "Viajar", "Verbo."], ["Ankommen", "Llegar", "Verbo."], ["Abfahren", "Partir (en vehículo)", "Verbo."], ["Eintreten", "Entrar", "Verbo."], ["Ausgehen", "Salir", "Verbo."], ["Warten", "Esperar", "Verbo."], ["Kaufen", "Comprar", "Verbo."], ["Bezahlen", "Pagar", "Verbo."], ["Jedoch", "Sin embargo", "Conector formal."], ["Deshalb", "Por lo tanto", "Conector."], ["Weil", "Porque", "Conector."], ["Obwohl", "Aunque", "Conector."], ["Vielleicht", "Quizás / Tal vez", "Adverbio."], ["Sicherlich", "Ciertamente", "Adverbio."], ["Glücklicherweise", "Afortunadamente", "Adverbio."], ["Leider", "Lamentablemente", "Adverbio."], ["Schnell", "Rápido", "Adverbio."], ["Langsam", "Despacio", "Adverbio."], ["Zusammen", "Juntos", "Adverbio."], ["Mit freundlichen Grüßen", "Atentamente / Saludos cordiales", "Cierre oficial."], ["Auf Wiederhören", "Adiós (por teléfono)", "Solo en llamadas."], ["Sehr geehrte Damen und Herren", "Estimados señoras y señores", "Encabezado formal de cartas."]], "Informal": [["Hallo!", "¡Hola!", "Saludo estándar."], ["Hi!", "¡Hola!", "Muy común entre jóvenes."], ["Servus! / Moin!", "¡Hola! (regional)", "'Servus' en el sur, 'Moin' en el norte."], ["Wie geht's?", "¿Qué tal? / ¿Cómo vas?", "Abreviación de 'Wie geht es dir?'."], ["Alles klar?", "¿Todo claro? / ¿Todo bien?", "Muy coloquial."], ["Alles gut!", "¡Todo bien!", "Respuesta cotidiana."], ["Danke!", "¡Gracias!", "Corto."], ["Bitte!", "¡De nada! / ¡Por favor!", "Muy versátil."], ["Kein Problem", "No hay problema", "Respuesta relajada."], ["Sorry / Tut mir leid", "Perdón / Lo siento", "Casual."], ["Echt? / Wirklich?", "¿En serio? / ¿De verdad?", "Sorpresa."], ["Super! / Toll!", "¡Súper! / ¡Genial!", "Entusiasmo."], ["Cool! / Geil!", "¡Chévere! / ¡Brutal!", "'Geil' es muy juvenil para algo genial."], ["Krass!", "¡Qué locura! / ¡Increíble!", "Slang juvenil alemán."], ["Wahnsinn!", "¡Una locura!", "Asombro."], ["Genau!", "¡Exacto!", "Dar la razón."], ["Klar! / Na klar!", "¡Claro!", "Confirmación."], ["Keine Ahnung", "Ni idea", "Muy natural."], ["Mir egal", "Me da igual", "Indiferencia."], ["Quatsch!", "¡Tonterías!", "Desacuerdo amistoso."], ["Los geht's!", "¡Vamos allá! / ¡Arrancamos!", "Inicio."], ["Komm schon!", "¡Vamos! / ¡Ánimo!", "Insistencia."], ["Warte mal!", "¡Espera un momento!", "Casual."], ["Schau mal! / Guck mal!", "¡Mira!", "Llamar la atención."], ["Hör zu!", "¡Escucha!", "Imperativo."], ["Tschüss!", "¡Chao!", "La despedida más común."], ["Bis bald!", "¡Hasta pronto!", "Despedida."], ["Bis morgen!", "¡Hasta mañana!", "Despedida."], ["Bis später!", "¡Hasta luego!", "Despedida."], ["Mach's gut!", "¡Cuídate! / ¡Que te vaya bien!", "Despedida afectuosa."], ["Ich habe Hunger", "Tengo hambre", "Literal: tengo hambre."], ["Ich habe Durst", "Tengo sed", "Estado."], ["Ich bin müde", "Estoy cansado", "Estado."], ["Mir ist langweilig", "Estoy aburrido", "Expresión con dativo."], ["Der Freund / Kumpel", "El amigo / El compa", "'Kumpel' es coloquial."], ["Die Freundin", "La amiga / La novia", "Sustantivo."], ["Der Typ / Alter", "El tipo / Viejo (pana)", "'Alter' se usa entre amigos como 'bro'."], ["Die Familie", "La familia", "Familia."], ["Der Vater / Papa", "El padre / Papá", "Familia."], ["Die Mutter / Mama", "La madre / Mamá", "Familia."], ["Der Bruder", "El hermano", "Familia."], ["Die Schwester", "La hermana", "Familia."], ["Das Haus", "La casa", "Sustantivo."], ["Das Handy", "El teléfono celular", "En Alemania el móvil se llama 'Handy'."], ["Der Computer", "La computadora", "Sustantivo."], ["Das Spiel", "El juego", "Sustantivo."], ["Der Film", "La película", "Sustantivo."], ["Die Musik", "La música", "Sustantivo."], ["Das Lied", "La canción", "Sustantivo."], ["Das Buch", "El libro", "Sustantivo."], ["Das Geld", "El dinero", "Sustantivo."], ["Der Job", "El trabajo / La chamba", "Coloquial."], ["Das Essen", "La comida", "Sustantivo."], ["Das Wasser", "El agua", "Sustantivo."], ["Der Kaffee", "El café", "Sustantivo."], ["Das Brot", "El pan", "Muy importante en Alemania."], ["Der Käse", "El queso", "Sustantivo."], ["Das Auto", "El auto / Carro", "Sustantivo."], ["Das Fahrrad", "La bicicleta", "Sustantivo."], ["Der Bus", "El autobús", "Sustantivo."], ["Die U-Bahn", "El metro", "Transporte."], ["Der Hund", "El perro", "Animal."], ["Die Katze", "El gato", "Animal."], ["Die Sonne", "El sol", "Naturaleza."], ["Der Mond", "La luna", "Naturaleza."], ["Der Regen", "La lluvia", "Clima."], ["Der Wind", "El viento", "Clima."], ["Das Meer", "El mar", "Naturaleza."], ["Der Berg", "La montaña", "Naturaleza."], ["Der Himmel", "El cielo", "Naturaleza."], ["Die Welt", "El mundo", "Sustantivo."], ["Das Leben", "La vida", "Sustantivo."], ["Die Liebe", "El amor", "Sustantivo."], ["Das Herz", "El corazón", "Cuerpo."], ["Der Kopf", "La cabeza", "Cuerpo."], ["Die Augen", "Los ojos", "Cuerpo."], ["Die Hand", "La mano", "Cuerpo."], ["Der Fuß", "El pie", "Cuerpo."], ["Groß", "Grande", "Adjetivo."], ["Klein", "Pequeño", "Adjetivo."], ["Gut", "Bueno", "Adjetivo."], ["Schlecht", "Malo", "Adjetivo."], ["Schön", "Bonito / Hermoso", "Adjetivo."], ["Lustig", "Gracioso", "Adjetivo."], ["Komisch / Seltsam", "Raro / Extraño", "Adjetivo."], ["Einfach / Leicht", "Fácil", "Adjetivo."], ["Schwierig / Schwer", "Difícil", "Adjetivo."], ["Heiß", "Caliente", "Adjetivo."], ["Kalt", "Frío", "Adjetivo."], ["Neu", "Nuevo", "Adjetivo."], ["Alt", "Viejo", "Adjetivo."], ["Glücklich", "Feliz", "Adjetivo."], ["Traurig", "Triste", "Adjetivo."], ["Wütend / Sauer", "Enojado", "Adjetivo."], ["Fertig / Bereit", "Listo", "Adjetivo."], ["Frei", "Libre", "Adjetivo."], ["Beschäftigt", "Ocupado", "Adjetivo."], ["Rot", "Rojo", "Color."], ["Blau", "Azul", "Color."], ["Grün", "Verde", "Color."], ["Gelb", "Amarillo", "Color."], ["Schwarz", "Negro", "Color."], ["Weiß", "Blanco", "Color."], ["Essen", "Comer", "Verbo."], ["Trinken", "Beber", "Verbo."], ["Schlafen", "Dormir", "Verbo."], ["Sprechen / Reden", "Hablar", "Verbo."], ["Hören", "Escuchar / Oír", "Verbo."], ["Schauen / Gucken", "Mirar", "Verbo."], ["Sehen", "Ver", "Verbo."], ["Lesen", "Leer", "Verbo."], ["Schreiben", "Escribir", "Verbo."], ["Spielen", "Jugar", "Verbo."], ["Singen", "Cantar", "Verbo."], ["Tanzen", "Bailar", "Verbo."], ["Laufen / Rennen", "Correr", "Verbo."], ["Gehen", "Ir / Caminar", "Verbo."], ["Kommen", "Venir", "Verbo."], ["Machen", "Hacer", "Verbo."], ["Sagen", "Decir", "Verbo."], ["Können", "Poder", "Verbo modal."], ["Wollen", "Querer", "Verbo modal."], ["Mögen", "Gustar", "Verbo."], ["Lieben", "Amar", "Verbo."], ["Hassen", "Odiar", "Verbo."], ["Warum?", "¿Por qué?", "Pregunta."], ["Wie?", "¿Cómo?", "Pregunta."], ["Wann?", "¿Cuándo?", "Pregunta."], ["Wo?", "¿Dónde?", "Pregunta."], ["Wer?", "¿Quién?", "Pregunta."], ["Was?", "¿Qué?", "Pregunta."], ["Hier", "Aquí", "Lugar."], ["Dort", "Allí / Allá", "Lugar."], ["Alles", "Todo", "Pronombre."], ["Nichts", "Nada", "Pronombre."], ["Etwas", "Algo", "Pronombre."], ["Alle", "Todos", "Pronombre."], ["Niemand", "Nadie", "Pronombre."], ["Jemand", "Alguien", "Pronombre."], ["Ja", "Sí", "Afirmación."], ["Nein", "No", "Negación."], ["Viel Glück!", "¡Buena suerte!", "Deseo."], ["Viel Spaß!", "¡Diviértete!", "Deseo."], ["Pass auf dich auf!", "¡Cuídate!", "Despedida."], ["Danke dir!", "¡Gracias a ti!", "Agradecimiento cercano."], ["Bis dann!", "¡Hasta entonces!", "Despedida."], ["Schönen Tag noch!", "¡Que tengas buen día!", "Despedida."], ["Alles paletti!", "¡Todo en orden!", "Expresión coloquial."], ["Kein Ding!", "¡No es nada!", "Coloquial."], ["Super Sache!", "¡Qué buena cosa!", "Exclamación."]]}};
+
+        const database = {
+            "Japonés": {
+                name: "🇯🇵 Japonés",
+                modules: {
+                    "1. Hiragana Completo": [
+                        { prompt: "¿Cómo se lee esta vocal en Hiragana?", char: "\u3042", options: ["a", "i", "u", "e"], answer: 0 },
+                        { prompt: "¿Cómo se lee esta vocal en Hiragana?", char: "\u3044", options: ["a", "i", "u", "o"], answer: 1 },
+                        { prompt: "¿Cómo se lee esta vocal en Hiragana?", char: "\u3046", options: ["u", "a", "e", "o"], answer: 0, consejo: "Coloca los labios redondeados pero relajados, sin proyectarlos hacia afuera." },
+                        { prompt: "¿Cómo se lee esta vocal en Hiragana?", char: "\u3048", options: ["e", "i", "u", "a"], answer: 0 },
+                        { prompt: "¿Cómo se lee esta vocal en Hiragana?", char: "\u304A", options: ["o", "a", "i", "u"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u304B", options: ["ka", "ki", "ku", "ke"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u304D", options: ["ka", "ki", "sa", "shi"], answer: 1 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u304F", options: ["ku", "ko", "su", "tsu"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3051", options: ["ke", "ka", "ha", "ho"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3053", options: ["ko", "ni", "ta", "to"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3055", options: ["sa", "ki", "chi", "su"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3057", options: ["shi", "tsu", "no", "ri"], answer: 0, consejo: "Tiene forma de bastón o anzuelo apuntando hacia la derecha." },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3059", options: ["su", "mu", "nu", "ma"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u305B", options: ["se", "sa", "mo", "wo"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u305D", options: ["so", "zo", "ru", "ro"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u305F", options: ["ta", "na", "ni", "ko"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3061", options: ["chi", "sa", "ra", "ki"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3064", options: ["tsu", "shi", "u", "no"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3066", options: ["te", "to", "so", "he"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3068", options: ["to", "te", "no", "yo"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u306A", options: ["na", "ta", "ha", "ho"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u306B", options: ["ni", "ko", "ta", "ke"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u306C", options: ["nu", "me", "no", "ne"], answer: 0, consejo: "Fíjate en el rizo final; 'nu' lleva un bucle extra al final, mientras 'me' no." },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u306D", options: ["ne", "re", "wa", "nu"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u306E", options: ["no", "me", "nu", "a"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u306F", options: ["ha", "ho", "ma", "ke"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3072", options: ["hi", "he", "shi", "u"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3075", options: ["fu", "su", "mu", "ku"], answer: 0, consejo: "Su pronunciación está a medio camino entre una F y una H suave soplada." },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3078", options: ["he", "te", "no", "ku"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u307B", options: ["ho", "ha", "ma", "mo"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u307E", options: ["ma", "ho", "ha", "mo"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u307F", options: ["mi", "mu", "su", "ne"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3080", options: ["mu", "su", "ma", "o"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3081", options: ["me", "nu", "no", "a"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3082", options: ["mo", "ma", "shi", "te"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3084", options: ["ya", "yu", "yo", "ka"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3086", options: ["yu", "ya", "yo", "wa"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3088", options: ["yo", "ya", "yu", "ma"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u3089", options: ["ra", "chi", "u", "ro"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u308A", options: ["ri", "i", "ke", "shi"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u308B", options: ["ru", "ro", "so", "te"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u308C", options: ["re", "ne", "wa", "ri"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u308D", options: ["ro", "ru", "so", "ko"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Hiragana?", char: "\u308F", options: ["wa", "re", "ne", "wo"], answer: 0 },
+                        { prompt: "¿Cómo se lee esta partícula Hiragana?", char: "\u3092", options: ["wo (o)", "wa", "no", "ni"], answer: 0 },
+                        { prompt: "¿Cómo se lee esta consonante nasal única?", char: "\u3093", options: ["n", "m", "ng", "ni"], answer: 0, consejo: "La lengua vibra suavemente sin tocar el paladar superior." }
+                    ],
+                    "2. Katakana Completo": [
+                        { prompt: "¿Cómo se lee esta vocal en Katakana?", char: "\u30A2", options: ["a", "i", "u", "e"], answer: 0 },
+                        { prompt: "¿Cómo se lee esta vocal en Katakana?", char: "\u30A4", options: ["i", "a", "u", "o"], answer: 0 },
+                        { prompt: "¿Cómo se lee esta vocal en Katakana?", char: "\u30A6", options: ["u", "wa", "fu", "ku"], answer: 0 },
+                        { prompt: "¿Cómo se lee esta vocal en Katakana?", char: "\u30A8", options: ["e", "ko", "ni", "ha"], answer: 0 },
+                        { prompt: "¿Cómo se lee esta vocal en Katakana?", char: "\u30AA", options: ["o", "a", "ho", "na"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30AB", options: ["ka", "ki", "ku", "ke"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30AD", options: ["ki", "ka", "sa", "se"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30AF", options: ["ku", "ta", "ke", "wa"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30B1", options: ["ke", "ku", "ta", "ha"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30B3", options: ["ko", "yo", "ni", "e"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30B5", options: ["sa", "se", "ki", "chi"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30B7", options: ["shi", "tsu", "so", "n"], answer: 0, consejo: "En 'shi' los dos trazos cortos son casi horizontales y el trazo largo sube de abajo hacia arriba." },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30B9", options: ["su", "nu", "ma", "ne"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30BB", options: ["se", "sa", "hi", "mo"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30BD", options: ["so", "n", "shi", "tsu"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30BF", options: ["ta", "ku", "nu", "da"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30C1", options: ["chi", "te", "na", "sa"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30C4", options: ["tsu", "shi", "so", "n"], answer: 0, consejo: "En 'tsu' los dos trazos cortos son verticales y el trazo largo cae de arriba hacia abajo." },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30C6", options: ["te", "chi", "na", "ra"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30C8", options: ["to", "i", "hi", "re"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30CA", options: ["na", "me", "nu", "chi"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30CB", options: ["ni", "ko", "e", "mi"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30CC", options: ["nu", "su", "me", "ta"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30CD", options: ["ne", "ho", "o", "te"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30CE", options: ["no", "me", "ku", "wa"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30CF", options: ["ha", "ho", "hi", "he"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30D2", options: ["hi", "to", "se", "ku"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30D5", options: ["fu", "wa", "ku", "ra"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30D8", options: ["he", "te", "no", "ku"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30DB", options: ["ho", "ne", "o", "ki"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30DE", options: ["ma", "a", "mu", "ya"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30DF", options: ["mi", "ni", "yo", "shi"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30E0", options: ["mu", "ma", "mo", "ro"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30E1", options: ["me", "na", "no", "nu"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30E2", options: ["mo", "ma", "te", "yo"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30E4", options: ["ya", "ka", "se", "yu"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30E6", options: ["yu", "ko", "yo", "ni"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30E8", options: ["yo", "ko", "yu", "e"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30E9", options: ["ra", "fu", "ku", "wa"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30EA", options: ["ri", "i", "so", "n"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30EB", options: ["ru", "re", "ro", "ha"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30EC", options: ["re", "ru", "shi", "no"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30ED", options: ["ro", "ko", "yo", "mu"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30EF", options: ["wa", "u", "ku", "fu"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30F2", options: ["wo", "wa", "fu", "ra"], answer: 0 },
+                        { prompt: "¿Cuál es la lectura de este carácter Katakana?", char: "\u30F3", options: ["n", "so", "shi", "tsu"], answer: 0, consejo: "Trazo único de abajo hacia arriba, igual que la inclinación de 'shi'." }
+                    ],
+                    "3. Kanji Esenciales": [
+                        { prompt: "¿Qué significa este Kanji numérico?", char: "\u4E00", options: ["Uno (1)", "Dos (2)", "Tres (3)", "Diez (10)"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji numérico?", char: "\u4E8C", options: ["Dos (2)", "Uno (1)", "Tres (3)", "Cien (100)"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji numérico?", char: "\u4E09", options: ["Tres (3)", "Dos (2)", "Cuatro (4)", "Cinco (5)"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji numérico?", char: "\u56DB", options: ["Cuatro (4)", "Cinco (5)", "Seis (6)", "Diez (10)"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji numérico?", char: "\u4E94", options: ["Cinco (5)", "Cuatro (4)", "Siete (7)", "Ocho (8)"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji numérico?", char: "\u516D", options: ["Seis (6)", "Siete (7)", "Ocho (8)", "Nueve (9)"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji numérico?", char: "\u4E03", options: ["Siete (7)", "Diez (10)", "Uno (1)", "Nueve (9)"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji numérico?", char: "\u516B", options: ["Ocho (8)", "Seis (6)", "Persona", "Entrada"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji numérico?", char: "\u4E5D", options: ["Nueve (9)", "Siete (7)", "Fuerza", "Diez (10)"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji numérico?", char: "\u5341", options: ["Diez (10)", "Siete (7)", "Tierra", "Mil (1000)"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji de la naturaleza?", char: "\u65E5", options: ["Sol / Día", "Luna / Mes", "Fuego", "Agua"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji de la naturaleza?", char: "\u6708", options: ["Luna / Mes", "Sol / Día", "Ojo", "Árbol"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji de elemento?", char: "\u706B", options: ["Fuego", "Agua", "Persona", "Montaña"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji de elemento?", char: "\u6C34", options: ["Agua", "Fuego", "Árbol", "Río"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji de la naturaleza?", char: "\u6728", options: ["Árbol / Madera", "Libro", "Persona", "Grande"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji?", char: "\u91D1", options: ["Oro / Dinero / Metal", "Tierra", "Fuego", "Montaña"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji?", char: "\u571F", options: ["Tierra / Suelo", "Diez", "Rey", "Árbol"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji?", char: "\u5C71", options: ["Montaña", "Río", "Fuego", "Boca"], answer: 0, consejo: "Sus tres picos verticales representan literalmente la silueta de una cordillera." },
+                        { prompt: "¿Qué significa este Kanji?", char: "\u5DDD", options: ["Río", "Montaña", "Tres", "Agua"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji?", char: "\u4EBA", options: ["Persona", "Entrar", "Ocho", "Grande"], answer: 0 },
+                        { prompt: "¿Qué significa este Kanji?", char: "\u5927", options: ["Grande", "Pequeño", "Persona", "Perro"], answer: 0, consejo: "Parece una persona extendiendo los brazos lo más abierto posible para indicar algo grande." },
+                        { prompt: "¿Qué significa este Kanji?", char: "\u5C0F", options: ["Pequeño", "Grande", "Agua", "Poco"], answer: 0 }
+                    ]
+                }
+            },
+            "Inglés": {
+                name: "🇺🇸 Inglés",
+                modules: {
+                    "1. Vocabulario Esencial": [
+                        { prompt: "¿Qué significa esta palabra en inglés?", char: "Always", options: ["Nunca", "Siempre", "A veces", "Rara vez"], answer: 1, consejo: "Indica una frecuencia del 100%." },
+                        { prompt: "¿Qué significa esta palabra en inglés?", char: "Because", options: ["Porque", "Pero", "Aunque", "Entonces"], answer: 0, consejo: "Se usa para dar razones o explicaciones." },
+                        { prompt: "¿Qué significa esta palabra en inglés?", char: "Through", options: ["A través de", "Debajo de", "Encima de", "Cerca de"], answer: 0, consejo: "Indica movimiento de un lado al otro de un espacio." },
+                        { prompt: "¿Qué significa esta palabra en inglés?", char: "Understand", options: ["Entender", "Explicar", "Escribir", "Escuchar"], answer: 0, consejo: "Clave para cuando estás procesando información." },
+                        { prompt: "¿Qué significa esta palabra en inglés?", char: "Knowledge", options: ["Conocimiento", "Escuela", "Libro", "Estudio"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en inglés?", char: "Improve", options: ["Mejorar", "Empeorar", "Mantener", "Cambiar"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en inglés?", char: "Development", options: ["Desarrollo", "Gobierno", "Movimiento", "Argumento"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en inglés?", char: "Environment", options: ["Medio ambiente", "Gobierno", "Edificio", "Espacio"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en inglés?", char: "Success", options: ["Éxito", "Fracaso", "Intento", "Suerte"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en inglés?", char: "Challenge", options: ["Reto / Desafío", "Ayuda", "Problema", "Juego"], answer: 0 }
+                    ],
+                    "2. Verbos Clave y Tiempos": [
+                        { prompt: "¿Cuál es el pasado simple del verbo 'Go' (Ir)?", char: "Go", options: ["Went", "Gone", "Going", "Goed"], answer: 0, consejo: "Es un verbo irregular muy común." },
+                        { prompt: "¿Cuál es el pasado simple del verbo 'Have' (Tener)?", char: "Have", options: ["Had", "Haved", "Has", "Having"], answer: 0 },
+                        { prompt: "¿Cuál es el pasado simple del verbo 'Make' (Hacer)?", char: "Make", options: ["Made", "Maked", "Make", "Making"], answer: 0 },
+                        { prompt: "¿Cuál es el pasado simple del verbo 'See' (Ver)?", char: "See", options: ["Saw", "Seen", "Seeing", "Seed"], answer: 0 },
+                        { prompt: "¿Cuál es el participio (Past Participle) del verbo 'Be' (Ser/Estar)?", char: "Be", options: ["Been", "Was", "Were", "Being"], answer: 0, consejo: "Fundamental para armar tiempos perfectos." },
+                        { prompt: "¿Cuál es el pasado simple del verbo 'Take' (Tomar/Llevar)?", char: "Take", options: ["Took", "Taken", "Taking", "Taked"], answer: 0 },
+                        { prompt: "¿Cuál es el pasado simple del verbo 'Write' (Escribir)?", char: "Write", options: ["Wrote", "Written", "Writing", "Writed"], answer: 0 },
+                        { prompt: "¿Cuál es el pasado simple del verbo 'Eat' (Comer)?", char: "Eat", options: ["Ate", "Eaten", "Eating", "Eated"], answer: 0 }
+                    ],
+                    "3. Fonética, Gramática y Expresiones": [
+                        { prompt: "¿Cómo se debe pronunciar el sonido 'TH' en palabras como 'Think'?", char: "TH Sound", options: ["Con la lengua entre los dientes y soplando aire", "Como una T fuerte en español", "Como una S normal", "Como una D"], answer: 0, consejo: "No toques el paladar con la lengua; déjala asomar suavemente." },
+                        { prompt: "¿Cuál es la forma correcta del plural para la palabra 'Child' (Niño)?", char: "Child -> Plural", options: ["Children", "Childs", "Childes", "Childe"], answer: 0, consejo: "Es uno de los plurales irregulares más famosos en inglés." },
+                        { prompt: "¿Qué significa el verbo modal 'Could'?", char: "Could", options: ["Podría / Pudo", "Debería", "Debe", "Quiere"], answer: 0 },
+                        { prompt: "¿Cuál es el sinónimo más exacto de 'Fast' (Rápido)?", char: "Fast", options: ["Quick", "Slow", "Hard", "Soft"], answer: 0 },
+                        { prompt: "¿Cuál es el plural correcto de 'Person' (Persona)?", char: "Person -> Plural", options: ["People", "Persons", "Peoples", "Persones"], answer: 0 }
+                    ]
+                }
+            },
+            "Francés": {
+                name: "🇫🇷 Francés",
+                modules: {
+                    "1. Vocabulario Cotidiano": [
+                        { prompt: "¿Qué significa esta palabra en francés?", char: "Bonjour", options: ["Hola / Buenos días", "Adiós", "Gracias", "Por favor"], answer: 0, consejo: "El saludo clásico y obligatorio durante el día." },
+                        { prompt: "¿Qué significa esta palabra en francés?", char: "Merci", options: ["Gracias", "Hola", "Lo siento", "De nada"], answer: 0, consejo: "Indispensable para mostrar educación." },
+                        { prompt: "¿Qué significa esta palabra en francés?", char: "S'il vous plaît", options: ["Por favor (formal)", "Gracias", "Adiós", "Buenas noches"], answer: 0, consejo: "Literalmente significa 'si os place'." },
+                        { prompt: "¿Qué significa esta palabra en francés?", char: "Maison", options: ["Casa", "Carro", "Libro", "Mesa"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en francés?", char: "Aujourd'hui", options: ["Hoy", "Ayer", "Mañana", "Siempre"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en francés?", char: "Ami", options: ["Amigo", "Enemigo", "Hermano", "Padre"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en francés?", char: "Voiture", options: ["Coche / Automóvil", "Bicicleta", "Avión", "Tren"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en francés?", char: "Eau", options: ["Agua", "Vino", "Leche", "Jugo"], answer: 0 }
+                    ],
+                    "2. Verbos Esenciales (Être y Avoir)": [
+                        { prompt: "¿Cuál es la conjugación del verbo 'Être' (Ser/Estar) para 'Je' (Yo)?", char: "Je ...", options: ["suis", "es", "est", "sommes"], answer: 0, consejo: "Je suis (Yo soy / estoy)." },
+                        { prompt: "¿Cuál es la conjugación del verbo 'Avoir' (Tener) para 'J'' (Yo)?", char: "J' ...", options: ["ai", "as", "a", "avons"], answer: 0, consejo: "Se usa 'J'ai' por contracción de la 'e'." },
+                        { prompt: "¿Qué significa el verbo 'Parler'?", char: "Parler", options: ["Hablar", "Comer", "Vivir", "Ir"], answer: 0 },
+                        { prompt: "¿Qué significa el verbo 'Aller'?", char: "Aller", options: ["Ir", "Hacer", "Tener", "Ser"], answer: 0 },
+                        { prompt: "¿Qué significa el verbo 'Manger'?", char: "Manger", options: ["Comer", "Beber", "Dormir", "Correr"], answer: 0 }
+                    ],
+                    "3. Artículos y Gramática Básica": [
+                        { prompt: "¿Cuál es el artículo definido masculino singular en francés?", char: "Artículo Masculino", options: ["Le", "La", "Les", "Un"], answer: 0, consejo: "Se usa para sustantivos masculinos como 'le livre' (el libro)." },
+                        { prompt: "¿Cuál es el artículo definido femenino singular en francés?", char: "Artículo Femenino", options: ["La", "Le", "Les", "Une"], answer: 0 },
+                        { prompt: "¿Cómo se dice 'Los / Las' (plural definido)?", char: "Plural", options: ["Les", "Le", "La", "Des"], answer: 0 },
+                        { prompt: "¿Cuál es la negación básica en francés rodeando al verbo?", char: "La Negación", options: ["Ne ... pas", "Non ... oui", "Pas ... rien", "Plus ... jamais"], answer: 0, consejo: "Ejemplo: Je ne sais pas (No lo sé)." }
+                    ]
+                }
+            },
+            "Portugués de Brasil": {
+                name: "🇧🇷 Portugués de Brasil",
+                modules: {
+                    "1. Vocabulario Esencial": [
+                        { prompt: "¿Qué significa esta palabra en portugués?", char: "Obrigado / Obrigada", options: ["Gracias", "Por favor", "Hola", "Adiós"], answer: 0, consejo: "Hombres dicen obrigado, mujeres dicen obrigada." },
+                        { prompt: "¿Qué significa esta expresión en portugués?", char: "Tudo bem?", options: ["¿Todo bien / Qué tal?", "Buenos días", "¿Cómo te llamas?", "Adiós"], answer: 0, consejo: "La forma más común y alegre de saludar en Brasil." },
+                        { prompt: "¿Qué significa esta palabra en portugués?", char: "Saudade", options: ["Nostalgia / Añoranza profunda", "Alegría", "Tristeza pasajera", "Amor"], answer: 0, consejo: "Una palabra única en portugués que describe extrañar a alguien o algo intensamente." },
+                        { prompt: "¿Qué significa esta palabra en portugués?", char: "Legal", options: ["Genial / Chido / Bacano", "Legal / Ley", "Malo", "Aburrido"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en portugués?", char: "Cafunê", options: ["Acariciar el cabello de alguien", "Tomar café", "Dormir", "Abrazar"], answer: 0, consejo: "Una expresión muy tierna y típica de la cultura brasileña." },
+                        { prompt: "¿Qué significa esta palabra en portugués?", char: "Bate-papo", options: ["Charlas / Conversación informal", "Pelea", "Comida rápida", "Baile"], answer: 0 }
+                    ],
+                    "2. Verbos Clave": [
+                        { prompt: "¿Cómo se conjuga el verbo 'Ser' para 'Eu' (Yo)?", char: "Eu ...", options: ["sou", "é", "somos", "são"], answer: 0, consejo: "Se usa para identidad o características permanentes." },
+                        { prompt: "¿Cómo se conjuga el verbo 'Estar' para 'Eu'?", char: "Eu ...", options: ["estou", "está", "estamos", "estão"], answer: 0 },
+                        { prompt: "¿Qué significa el verbo 'Ter' en portugués?", char: "Ter", options: ["Tener", "Ser", "Ir", "Hacer"], answer: 0 },
+                        { prompt: "¿Qué significa el verbo 'Fazer'?", char: "Fazer", options: ["Hacer / Fabricar", "Decir", "Poder", "Querer"], answer: 0 }
+                    ],
+                    "3. Gramática y Expresiones": [
+                        { prompt: "¿Cómo se dice 'Por favor' en portugués de Brasil?", char: "Por favor", options: ["Por favor", "Por gentileza", "Com licença", "Todas las anteriores son correctas"], answer: 3, consejo: "En Brasil se usan varias formas educadas según la situación." },
+                        { prompt: "¿Cómo se traduce la pregunta '¿Cómo te llamas?' en Brasil?", char: "Nombre", options: ["Como é o seu nome? / Qual é o seu nome?", "Como te llamas tú?", "Qual seu apelido?", "Quem é você?"], answer: 0 },
+                        { prompt: "¿Qué significa la expresión brasileña 'Pois não'?", char: "Pois não", options: ["Dígame / ¿En qué le puedo ayudar?", "Claro que no", "Nunca jamás", "Por supuesto que sí"], answer: 0, consejo: "Muy usada en tiendas y atención al cliente con total amabilidad." }
+                    ]
+                }
+            },
+            "Alemán": {
+                name: "🇩🇪 Alemán",
+                modules: {
+                    "1. Vocabulario y Palabras Comunes": [
+                        { prompt: "¿Qué significa esta palabra en alemán?", char: "Hallo", options: ["Hola", "Adiós", "Gracias", "Por favor"], answer: 0, consejo: "El saludo estándar en alemán (se escribe con 'a', a diferencia del inglés)." },
+                        { prompt: "¿Qué significa esta palabra en alemán?", char: "Danke", options: ["Gracias", "Por favor", "Hola", "Lo siento"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en alemán?", char: "Bitte", options: ["Por favor / De nada", "Gracias", "Adiós", "Sí"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en alemán?", char: "Haus", options: ["Casa", "Auto", "Mesa", "Libro"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en alemán?", char: "Wasser", options: ["Agua", "Leche", "Jugo", "Vino"], answer: 0 },
+                        { prompt: "¿Qué significa esta palabra en alemán?", char: "Freund", options: ["Amigo", "Enemigo", "Padre", "Hermano"], answer: 0 }
+                    ],
+                    "2. Verbos Básicos": [
+                        { prompt: "¿Qué significa el verbo 'Sein' en alemán?", char: "Sein", options: ["Ser / Estar", "Tener", "Hacer", "Ir"], answer: 0 },
+                        { prompt: "¿Qué significa el verbo 'Haben'?", char: "Haben", options: ["Tener", "Ser", "Poder", "Querer"], answer: 0 },
+                        { prompt: "¿Qué significa el verbo 'Machen'?", char: "Machen", options: ["Hacer", "Decir", "Ver", "Comer"], answer: 0 },
+                        { prompt: "¿Qué significa el verbo 'Gehen'?", char: "Gehen", options: ["Ir / Caminar", "Venir", "Correr", "Dormir"], answer: 0 }
+                    ],
+                    "3. Alfabeto y Frases Útiles": [
+                        { prompt: "¿Cómo se le llama a la letra especial 'ß' en alemán?", char: "ß (Eszett)", options: ["Eszett (Doble s)", "Una vocal muda", "Una tilde", "Una e acentuada"], answer: 0, consejo: "Equivale a una doble 'ss'." },
+                        { prompt: "¿Qué significa la expresión 'Guten Morgen'?", char: "Guten Morgen", options: ["Buenos días", "Buenas noches", "Buenas tardes", "Hola"], answer: 0 },
+                        { prompt: "¿Qué significa 'Auf Wiedersehen'?", char: "Auf Wiedersehen", options: ["Adiós (hasta la vista)", "Hola", "Por favor", "Gracias"], answer: 0 }
+                    ]
+                }
+            }
+        };
+    </script>
+</body>
+</html>
